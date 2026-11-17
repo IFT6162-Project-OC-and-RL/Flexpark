@@ -1,1 +1,17 @@
-# Paramètres du modèle conducteur et rabais
+
+contract:
+  discount: 0.15   # δ : rabais relatif sur le prix π^ch
+  guarantee: 0.8   # ρ : fraction garantie de l'énergie demandée E^req
+
+
+# Calibré pour p ≈ 0.5 sur un conducteur typique (π = 0.40, E^req = 20, δ = 0.15, ρ = 0.8)
+acceptance:
+  beta0: -0.5           # réticence de base au V2G
+  beta_discount: 1.0    # par € économisé
+  beta_risk: 0.2        # par kWh non garanti
+
+# Départ déclaré : t̂_dep = t_dep + ε,  ε ~ N(bias, std²)  (en minutes, converti en pas)
+# L'agent ne voit que t̂_dep ; le VE part réellement à t_dep (géré par EV2Gym).
+departure:
+  bias_minutes: 0.0     # > 0 : les conducteurs annoncent un départ plus tardif que la réalité
+  std_minutes: 30.0     # imprécision de la déclaration
