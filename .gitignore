@@ -1,1 +1,8 @@
 # Fichiers à ignorer par git
+__pycache__/
+*.py[cod]
+.venv/
+results/*.pt
+results/evaluation/
+results/dispatch_evaluation/
+results/residual_evaluation/

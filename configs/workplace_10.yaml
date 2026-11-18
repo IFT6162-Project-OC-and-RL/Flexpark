@@ -1,1 +1,9 @@
 # Cas V2G de l'article (10 bornes)
+inherit_workplace_preset: true
+simulation_length: 85
+number_of_charging_stations: 10
+flexpark:
+  drivers: drivers.yaml
+  base_price: 0.40
+  wear_per_kwh: 0.02
+  shortfall_penalty: 1.0

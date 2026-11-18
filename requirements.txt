@@ -1,1 +1,12 @@
 # Dépendances Python du projet
+numpy
+PyYAML
+torch
+gymnasium
+pandas
+matplotlib
+networkx
+pandapower
+multicopula
+numba
+setuptools<81

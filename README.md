@@ -1,119 +1,57 @@
 # FlexPark
 
-**Apprentissage par renforcement contraint pour l'achat et l'exploitation de la flexibilité V2G**
+FlexPark offers every driver a 15% tariff discount in exchange for V2G consent and a departure guarantee of 80% of their requested **additional** energy. Acceptance determines the tariff and consent for the entire session. Drivers who decline retain the full tariff and full request as their departure target. The policy learns signed charging and discharging currents, not who receives an offer. EV2Gym supplies the physical simulation and ElaadNL-derived workplace arrivals through its constructor, `reset()`, and `step()`. No vendor baseline, evaluator, optimizer, or prebuilt RL algorithm is called.
 
-Ce README décrit l'organisation du projet.
+## Run from the repository root
 
-## Structure du projet
-
-```
-flexpark/
-├── README.md
-├── requirements.txt
-├── configs/
-│   ├── workplace_10.yaml
-│   ├── workplace_50.yaml
-│   └── drivers.yaml
-├── flexpark/
-│   ├── env/
-│   │   ├── flexpark_env.py
-│   │   ├── contracts.py
-│   │   ├── drivers.py
-│   │   ├── safety.py
-│   │   └── observation.py
-│   ├── agents/
-│   │   ├── networks.py
-│   │   ├── ppo_lagrangian.py
-│   │   └── imitation.py
-│   └── baselines/
-│       ├── heuristics.py
-│       ├── mpc.py
-│       └── oracle_milp.py
-├── scripts/
-│   ├── train.py
-│   ├── evaluate.py
-│   └── ablations.py
-├── tests/
-│   ├── test_safety.py
-│   └── test_reward.py
-├── notebooks/
-├── results/
-└── docs/
+```powershell
+python -m pip install -r requirements.txt
+python -m scripts.benchmark --stock --episodes 1
+python -m scripts.benchmark --episodes 100 --output results/benchmark_table_vii.json
+python -m unittest discover -s tests -v
+python -m scripts.train --total-steps 8192
+python -m scripts.evaluate --episodes 20
+python -m scripts.plot_day
 ```
 
-## Rôle de chaque dossier
+`results/dispatch_evaluation/summary.json` contains paired bootstrap intervals and episode metrics. In the same directory, `trajectories.jsonl` records observations, contracts, requested and applied dispatch, and realized flows. `day.png` compares dispatch on a matched day (use `--seed` to select a day).
 
-### `configs/` : les réglages
+## Model and code
 
-Ce sont des fichiers texte qui décrivent les expériences sans toucher au code : nombre de bornes, capacité du transformateur, rabais de 15 %, comportement des conducteurs. Pour changer une expérience, on change un fichier ici.
+- `flexpark/envir/`: one-time session offers, Bernoulli acceptance, noisy declared departure, and an independent cash ledger. The guarantee shortfall is charged at actual departure. The original request shortfall is reported separately and does not enter the reward.
+- `flexpark/envir/dispatch.py`: projects proposed currents against consent, hardware, battery, and separate transformer import/export budgets. Export below the departure target is allowed only when estimated recharge capacity shared across connected EVs permits it. This does not guarantee recovery when drivers leave early or capacity changes. Future planning uses day-ahead prices, persistence for net load, and near-term transformer limits. The projection does not schedule charging for PPO.
+- `flexpark/agents/ppo.py`: scratch PPO with a masked tanh-squashed Gaussian actor, critic, finite-horizon GAE, clipped surrogate loss, and entropy bonus. PPO scores policy proposals before the external safety projection. PyTorch supplies network primitives, gradients, and Adam. Training optimizes undiscounted operator profit after shortfall penalties (`gamma=1`).
+- `scripts/benchmark.py`: independent AFAP under the original simulator objective, not the FlexPark ledger. `scripts/evaluate.py` compares price-aware charge-only dispatch, heuristic V2G, and PPO; it verifies matching arrivals and acceptances across policies. The legacy offer experiment is still available via `train --policy offers` and is separate from dispatch.
 
-| Fichier | Contenu |
-|---|---|
-| `workplace_10.yaml` | Cas V2G de l'article EV2Gym (10 bornes) |
-| `workplace_50.yaml` | Test de généralisation (50 bornes) |
-| `drivers.yaml` | Rabais et paramètres du modèle conducteur |
+## Initial results
 
-### `flexpark/` : le cœur du projet
+The 100-day AFAP rerun gave **-21.46 EUR/day (sample SD 13.27)**, versus **-23.40 (SD 6.40)** in [EV2Gym Table VII](https://arxiv.org/html/2404.01849#S5.SS2). It matches the published size and horizon but not the original replay sample; the spread differs materially. Per-seed results are in `results/benchmark_table_vii.json`.
 
-#### `env/` : l'environnement
+For one 8,192-step dispatch PPO run (96 completed training days) and 20 held-out days:
 
-C'est le monde simulé, construit sur EV2Gym. C'est là que se trouve la modélisation.
+| Dispatch | Profit after penalty (EUR/day) | Guarantee shortfall (kWh/day) | Original-request shortfall (kWh/day) | EV export (kWh/day) | Customer savings (EUR/day) |
+|---|---:|---:|---:|---:|---:|
+| Charge-only | 18.93 | 1.78 | 11.72 | 0.00 | 2.32 |
+| Heuristic V2G | 18.85 | 1.90 | 11.84 | 0.71 | 2.32 |
+| Dispatch PPO | -9.41 | 23.85 | 28.51 | 2.93 | 2.10 |
 
-| Fichier | Rôle |
-|---|---|
-| `contracts.py` | Les contrats proposés au conducteur (par défaut ou flexible) |
-| `drivers.py` | La réaction des conducteurs : acceptation du contrat, départ déclaré |
-| `safety.py` | La protection contre les surcharges et les garanties non tenues |
-| `observation.py` | Ce que l'agent voit à chaque instant |
-| `flexpark_env.py` | L'assemblage de tout ça et le calcul de la récompense |
+Each policy averaged 7.10 offers and 3.05 acceptances per day. Customer savings compare the actual bill with the standard tariff on the same net energy, not with a counterfactual that delivers more energy. PPO exported more but earned 28.34 EUR/day less than charge-only after penalties (paired 95% bootstrap interval [-33.88, -22.86]). There were no unexpected dispatch violations or transformer power overloads in evaluation; some intervals already violated a limit at idle. This is a single training run, not evidence of convergence. The 50-port scenario, sensitivity sweeps, and a custom perfect-information oracle are not implemented in this pilot.
 
-#### `agents/` : l'agent RL
+## Warm-started V2G experiment
 
-C'est le « cerveau » qui apprend.
-
-| Fichier | Rôle |
-|---|---|
-| `networks.py` | Le réseau de neurones |
-| `ppo_lagrangian.py` | L'algorithme d'apprentissage |
-| `imitation.py` | Le pré-entraînement en imitant le MPC |
-
-#### `baselines/` : les méthodes de comparaison
-
-Elles servent à montrer que l'agent fait mieux que les méthodes simples, et à mesurer à quelle distance il se trouve de l'optimum.
-
-| Fichier | Rôle |
-|---|---|
-| `heuristics.py` | Stratégies simples, comme charger à fond dès l'arrivée |
-| `mpc.py` | Contrôle prédictif (MPC) |
-| `oracle_milp.py` | Solution parfaite avec Gurobi, qui connaît l'avenir |
-
-### `scripts/` : les commandes à lancer
-
-| Fichier | Rôle |
-|---|---|
-| `train.py` | Entraîne l'agent |
-| `evaluate.py` | Compare toutes les méthodes |
-| `ablations.py` | Retire un morceau à la fois pour voir ce qui compte vraiment |
-
-### `tests/` : les vérifications automatiques
-
-| Fichier | Rôle |
-|---|---|
-| `test_safety.py` | Vérifie qu'il n'y a jamais de surcharge |
-| `test_reward.py` | Vérifie que la récompense a les bons signes |
-
-### `notebooks/`, `results/`, `docs/` : les sorties
-
-| Dossier | Contenu |
-|---|---|
-| `results/` | Les chiffres produits par les scripts |
-| `notebooks/` | La transformation de ces chiffres en figures pour le rapport |
-| `docs/` | La formulation mathématique en PDF |
-
-## En résumé
-
+```powershell
+python -m scripts.train --policy residual --demo-days 32 --total-steps 8192
+python -m scripts.evaluate --checkpoint results/residual_ppo.pt --seed-start 2000000 --episodes 24
+python -m scripts.plot_day --directory results/residual_evaluation
 ```
-configs  →  env (le monde) + agents (le cerveau) + baselines (les concurrents)
-         →  scripts (lancer)
-         →  results et notebooks (analyser)
-```
+
+The actor and critic first imitate the charge-only teacher on 32 days. Then PPO fine-tunes the actor relative to its frozen initial mean. A zero residual reproduces the actual charge-only scheduler, instead of relying on the accuracy of the imitation. Negative residuals can add export when the teacher is idle, subject to consent, safety, and either sale of surplus or a price-spread and buffered recharge test. `guarded_full` always takes the maximum allowed residual export, to distinguish the effect of the guard from the effect of learning. The discount, departure guarantee, tariffs, and economic objective are unchanged.
+
+| Dispatch | Profit after penalty (EUR/day) | Contract shortfall (kWh/day) | Original-request shortfall (kWh/day) | EV export (kWh/day) |
+|---|---:|---:|---:|---:|
+| Charge-only | 14.9755 | 1.67 | 10.62 | 0.000 |
+| Heuristic V2G | 15.0439 | 1.67 | 10.62 | 1.614 |
+| Guarded full export | 14.9847 | 1.67 | 10.62 | 0.062 |
+| Warm-started residual PPO | 14.9771 | 1.67 | 10.62 | 0.011 |
+
+The matched 24-day test used seeds separate from the earlier pilot. PPO earned 0.0016 EUR/day more than charge-only (paired 95% bootstrap interval [0.0000, 0.0047]), but less than the two V2G rules on average. Neither service metric worsened in this test, and no unexpected dispatch violations occurred. This is positive operator profit, not evidence of an economically material V2G gain from PPO. To assess that potential, benchmark the same controllers on prespecified export-price and flexibility scenarios rather than tuning on the test days.
