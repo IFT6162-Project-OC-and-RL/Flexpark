@@ -1,0 +1,13 @@
+#   pip install -e .
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "flexpark"
+version = "0.1.0"
+description = "Apprentissage par renforcement contraint pour l'achat et l'exploitation de la flexibilité V2G"
+requires-python = ">=3.10"
+
+[tool.setuptools.packages.find]
+include = ["flexpark*"]
