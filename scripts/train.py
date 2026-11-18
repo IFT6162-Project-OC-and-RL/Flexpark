@@ -80,7 +80,6 @@ def main() -> None:
 
     with open(out / "evaluation.json", "w", encoding="utf-8") as f:
         json.dump({"timesteps": args.timesteps, "seed": args.seed, "results": summary}, f, indent=1)
-    print(f"\nModèle et évaluation sauvegardés dans {out}")
 
 
 if __name__ == "__main__":

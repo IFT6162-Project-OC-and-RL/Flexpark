@@ -70,7 +70,6 @@ def main() -> None:
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     with open(args.out, "w", encoding="utf-8") as f:
         json.dump(results, f, indent=1)
-    print(f"\nRésultats détaillés : {args.out}")
 
 
 if __name__ == "__main__":
