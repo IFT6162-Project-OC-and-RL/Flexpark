@@ -25,8 +25,10 @@ def run_episode(env: FlexParkEnv, policy, seed: int) -> dict:
     departures, contracts = [], []
     done = False
     while not done:
-        _, reward, done, _, info = env.step(policy.act(env))
-        totals["J"] += reward - info["terms"]["penalty"]
+        _, reward, terminated, truncated, info = env.step(policy.act(env))
+        done = terminated or truncated
+        totals["J"] += (info["terms"]["payment"] + info["terms"]["grid"]
+                        - info["terms"]["wear"] - info["terms"]["penalty"])
         for k in ("payment", "grid", "wear", "penalty"):
             totals[k] += info["terms"][k]
         totals["missing_kwh"] += info["cost"]
@@ -49,6 +51,8 @@ def main() -> None:
     parser.add_argument("--episodes", type=int, default=10)
     parser.add_argument("--out", default=ROOT / "results" / "heuristics.json")
     args = parser.parse_args()
+    if args.episodes <= 0:
+        parser.error("--episodes must be positive")
 
     env = FlexParkEnv(args.config, args.drivers)
     results = {}

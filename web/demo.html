@@ -217,7 +217,7 @@ table.live td,table.live th{font-size:12.5px;padding:5px 6px} table.live tr.tot 
 <section class="panel findings" style="margin-top:18px;display:flex;flex-direction:column;gap:6px">
   <h2>Ce que montrent les résultats</h2>
   <p class="note">Calculé ici même, à partir des simulations de cette page (offre et erreur de départ : réglages de la barre de commande),
-  en comparant les méthodes <b>journée par journée</b> sur les mêmes jours.</p>
+  en comparant les méthodes <b>journée par épisodenée</b> sur les mêmes jours.</p>
   <ul id="findings"></ul>
 </section>
 
@@ -225,7 +225,7 @@ table.live td,table.live th{font-size:12.5px;padding:5px 6px} table.live tr.tot 
 <section class="panel" style="margin-top:18px;display:flex;flex-direction:column;gap:10px">
   <div class="row"><h2>Le profit sur une période</h2>
     <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-      <div class="seg" id="period"><button data-v="day">Jour</button><button data-v="week" class="on">Semaine</button><button data-v="month">Mois</button></div>
+      <div class="seg" id="period"><button data-v="day">1 épisode</button><button data-v="week" class="on">7 épisodes</button><button data-v="month">Tous les épisodes</button></div>
       <select id="periodSel"></select>
     </div>
   </div>
@@ -237,11 +237,11 @@ table.live td,table.live th{font-size:12.5px;padding:5px 6px} table.live tr.tot 
 <!-- ===================== perturbation et contrat ===================== -->
 <div class="grid2" style="margin-top:18px">
   <section class="panel"><h2>Réponse à la perturbation</h2>
-    <p class="note">Profit moyen par jour selon l'erreur sur le départ annoncé (<span id="nDays"></span> jours, barres : ± erreur standard).
+    <p class="note">Profit moyen par épisode selon l'erreur sur le départ annoncé (<span id="nDays"></span> jours, barres : ± erreur standard).
     Une règle qui charge tard est surprise quand le conducteur part plus tôt qu'annoncé.</p>
     <div id="pNoise" class="plot"></div></section>
   <section class="panel"><h2>Le contrat rapporte-t-il ?</h2>
-    <p class="note">Gain = J(offre à tous) − J(offre à personne), jour par jour sur la première semaine, selon le rabais δ.</p>
+    <p class="note">Gain = J(offre à tous) − J(offre à personne), jour par épisode sur les sept premiers épisodes, selon le rabais δ.</p>
     <div id="pContract" class="plot"></div><p class="note" id="contractNote"></p></section>
 </div>
 
@@ -268,11 +268,11 @@ table.live td,table.live th{font-size:12.5px;padding:5px 6px} table.live tr.tot 
   avec π = <span id="pi"></span> €/kWh, κ = <span id="kappa"></span> €/kWh, λ = <span id="lambda"></span> €/kWh, ρ = <span id="rho"></span>.</p>
   <p class="note"><b>MPC</b> (commande optimale) : à chaque pas de 15 min, résout un programme linéaire sur les 12 h suivantes
   (prix day-ahead, batteries, transformateur, garanties au départ <i>annoncé</i> avec 30 min de marge) et applique la première décision.
-  <b>Oracle</b> : le même programme, mais connaissant les vrais départs et les véhicules à venir ; c'est le plafond (offre à personne seulement).
+  <b>Oracle</b> : le même programme, mais connaissant les vrais départs et les véhicules à venir ; c'est un comparateur approximatif sans garantie d'optimalité (offre à personne seulement).
   <b>PPO-horizon</b> : PPO avec 12 h de prix et l'urgence de chaque véhicule dans son observation (110 nombres).</p>
   <p class="note"><b>PPO</b> voit 53 nombres (heure, prix, et par borne : présence, énergie due, temps avant le départ <i>annoncé</i>, V2G permis) et règle la puissance de chaque borne ;
   il a été entraîné avec une erreur de 30 min et δ = 15 %. <b>AFAP</b> et <b>ALAP</b> sont les heuristiques d'EV2Gym (charger dès l'arrivée, ou au dernier moment d'après le départ annoncé),
-  <b>PriceAware</b> charge aux prix bas et fait du V2G aux prix hauts. Pour comparer à armes égales, l'offre de contrat est imposée (personne / tout le monde) à toutes les méthodes.</p>
+  <b>PriceAware</b> charge aux prix bas et fait du V2G aux prix hauts. Les modes personne / tout le monde imposent l'offre ; le mode Offres PPO conserve les décisions apprises.</p>
   <p class="note" id="foot"></p>
 </section>
 </div>
@@ -285,7 +285,7 @@ table.live td,table.live th{font-size:12.5px;padding:5px 6px} table.live tr.tot 
 const D = window.FLEXPARK;
 if (!D) { document.getElementById("noData").hidden = false; document.getElementById("app").hidden = true; return; }
 const M = D.meta, T = M.T, NP = M.n_ports, $ = id => document.getElementById(id);
-const NAMES = { MPC: "MPC (commande optimale)", Oracle: "Oracle (avenir connu)", "PPO-horizon": "PPO-horizon (appris)",
+const NAMES = { MPC: "MPC (commande prédictive)", Oracle: "Oracle (avenir connu)", "PPO-horizon": "PPO-horizon (appris)",
   PPO: "PPO (appris)", PriceAware: "PriceAware", AFAP: "AFAP (EV2Gym)", ALAP: "ALAP (EV2Gym)" };
 const ORDER = ["MPC", "Oracle", "PPO-horizon", "PPO", "PriceAware", "AFAP", "ALAP"].filter(p => (M.policies || []).includes(p));
 const DOW = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
@@ -311,6 +311,12 @@ const tr = p => D.traces[`${key(p, S.offer, S.noise)}|${S.day}`];
 const occupant = (t, i, trace) => trace.vehicles.find(v => v.port === i && v.arr <= t && t <= v.dep) || null;
 
 // ---------- contrôles ----------
+const notice = document.createElement("p");
+notice.className = "note";
+notice.textContent = M.model_convention === "flexpark-corrected-v2"
+  ? `Épisodes indépendants de ${M.episode_hours} h. Les cumuls ne constituent pas des semaines ou mois continus.`
+  : "Archive antérieure aux corrections : épisodes de 28 h avec fenêtres potentiellement chevauchantes. Les chiffres doivent être régénérés pour évaluer le code corrigé.";
+document.body.prepend(notice);
 ORDER.forEach(p => { $("polA").add(new Option(NAMES[p], p)); $("polB").add(new Option(NAMES[p], p)); });
 $("polA").value = S.A; $("polB").value = S.B;
 for (let d = 0; d < M.anim_days; d++) $("day").add(new Option(fmtDate(dayDate(d)), d));
@@ -318,6 +324,10 @@ $("noise").innerHTML = M.noises.map(n => `<button data-v="${n}" class="${n === S
 $("scrub").max = T - 1;
 const segBind = (id, fn) => $(id).querySelectorAll("button").forEach(b => b.onclick = () => {
   $(id).querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); fn(b.dataset.v); });
+if (M.offers.includes("learned")) {
+  const button = document.createElement("button"); button.dataset.v = "learned";
+  button.textContent = "Offres PPO"; $("offer").appendChild(button);
+}
 segBind("offer", v => { S.offer = v; S.sel = null; refresh(); });
 segBind("noise", v => { S.noise = +v; S.sel = null; refresh(); });
 segBind("period", v => { S.period = v; S.pIdx = 0; renderPeriod(); });
@@ -325,7 +335,7 @@ segBind("period", v => { S.period = v; S.pIdx = 0; renderPeriod(); });
 function syncPolicies() {
   for (const id of ["polA", "polB"]) for (const o of $(id).options) {
     o.disabled = !has(o.value, S.offer, S.noise);
-    o.textContent = NAMES[o.value] + (o.disabled ? " (offre à personne seulement)" : "");
+    o.textContent = NAMES[o.value] + (o.disabled ? " (non disponible pour cette offre)" : "");
   }
   const ok = pols();
   if (!ok.includes(S.A)) S.A = ok.includes("MPC") ? "MPC" : ok[0];
@@ -521,7 +531,7 @@ function renderSameDay() {
   const best = Math.max(...rows.map(r => r.s.J));
   $("cmp").innerHTML = `<tr><th>Politique</th><th>Profit net J</th><th>paiement (a)</th><th>réseau (c)−(b)</th><th>usure (d)</th><th>pénalité (e)</th><th>rabais payés</th><th>V2G (kWh)</th><th>manque (kWh)</th><th>contrats</th></tr>` +
     rows.map(({ p, s }) => `<tr class="${p === S.A ? "cur" : ""}"><td><span class="sw" style="background:${pcol(p)}"></span>${NAMES[p]}</td><td class="${s.J === best ? "ok" : ""}">${eur(s.J)}</td><td>${eur(s.payment)}</td><td>${eur(s.grid)}</td><td>${eur(-s.wear)}</td><td>${eur(-s.penalty)}</td><td>${eur(s.discount_paid)}</td><td>${fx(s.v2g_kwh)}</td><td>${fx(s.missing_kwh)}</td><td>${s.accepted} / ${s.n_evs}</td></tr>`).join("");
-  $("sameDayNote").textContent = `${fmtDate(dayDate(S.day))} · offre ${S.offer === "none" ? "à personne" : "à tous"} · erreur ${S.noise} min`;
+  $("sameDayNote").textContent = `${fmtDate(dayDate(S.day))} · offre ${S.offer === "none" ? "à personne" : S.offer === "learned" ? "apprise par PPO" : "à tous"} · erreur ${S.noise} min`;
 }
 
 // ---------- période : jour, semaine, mois ----------
@@ -537,8 +547,8 @@ const rgb = p => css(`--c-${p.toLowerCase()}`);
 function renderPeriod() {
   const nW = Math.max(1, Math.floor(M.days / 7)), sel = $("periodSel");
   const opts = S.period === "day" ? Array.from({ length: M.days }, (_, d) => [d, fmtDate(dayDate(d))])
-    : S.period === "week" ? Array.from({ length: nW }, (_, w) => [w, `semaine ${w + 1} (${fmtDate(dayDate(7 * w)).split(" ").slice(1).join(" ")} → ${fmtDate(dayDate(Math.min(7 * w + 6, M.days - 1))).split(" ").slice(1).join(" ")})`])
-    : [[0, `${M.days} jours (${D.days[0].date} → ${D.days[M.days - 1].date})`]];
+    : S.period === "week" ? Array.from({ length: nW }, (_, w) => [w, `lot ${w + 1} (${fmtDate(dayDate(7 * w)).split(" ").slice(1).join(" ")} → ${fmtDate(dayDate(Math.min(7 * w + 6, M.days - 1))).split(" ").slice(1).join(" ")})`])
+    : [[0, `${M.days} épisodes (${D.days[0].date} → ${D.days[M.days - 1].date})`]];
   sel.innerHTML = opts.map(([v, l]) => `<option value="${v}">${l}</option>`).join(""); sel.value = S.pIdx;
   const range = (S.period === "day" ? [S.pIdx] : S.period === "week" ? [...Array(7).keys()].map(k => 7 * S.pIdx + k) : [...Array(M.days).keys()]).filter(d => d < M.days);
   const sum = (p, f) => range.reduce((s, d) => s + D.summary[key(p, S.offer, S.noise)][d][f], 0);
@@ -556,9 +566,9 @@ function renderPeriod() {
     Plotly.react("pPeriod", traces, pl({ yaxis: { title: { text: "profit net cumulé (€)" } }, xaxis: { type: "category", tickangle: range.length > 10 ? -45 : 0 }, layout: { hovermode: "x unified" } }), CFG);
   }
   const best = Math.max(...P.map(p => sum(p, "J")));
-  $("periodTable").innerHTML = `<tr><th>Politique</th><th>Profit net J</th><th>par jour</th><th>pénalités</th><th>rabais payés</th><th>V2G (kWh)</th><th>contrats acceptés / VE</th></tr>` +
+  $("periodTable").innerHTML = `<tr><th>Politique</th><th>Profit net J</th><th>par épisode</th><th>pénalités</th><th>rabais payés</th><th>V2G (kWh)</th><th>contrats acceptés / VE</th></tr>` +
     P.map(p => `<tr><td><span class="sw" style="background:${pcol(p)}"></span>${NAMES[p]}</td><td class="${sum(p, "J") === best ? "ok" : ""}">${eur(sum(p, "J"))}</td><td>${eur(sum(p, "J") / range.length)}</td><td>${eur(-sum(p, "penalty"))}</td><td>${eur(sum(p, "discount_paid"))}</td><td>${fx(sum(p, "v2g_kwh"))}</td><td>${sum(p, "accepted")} / ${sum(p, "n_evs")}</td></tr>`).join("");
-  $("periodNote").textContent = `${range.length} jour${range.length > 1 ? "s" : ""} consécutif${range.length > 1 ? "s" : ""} réel${range.length > 1 ? "s" : ""}, offre ${S.offer === "none" ? "à personne" : "à tous"}, erreur sur le départ ${S.noise} min (réglages de la barre de commande).`;
+  $("periodNote").textContent = `${range.length} épisodes indépendants (pas un bilan calendaire continu), offre ${S.offer === "none" ? "à personne" : S.offer === "learned" ? "apprise par PPO" : "à tous"}, erreur sur le départ ${S.noise} min (réglages de la barre de commande).`;
 }
 
 // ---------- perturbation ----------
@@ -567,10 +577,10 @@ function renderNoise() {
   const traces = pols().map(p => {
     const ys = M.noises.map(n => D.summary[key(p, S.offer, n)].map(d => d.J));
     return { x: M.noises, y: ys.map(mean), error_y: { type: "data", array: ys.map(se), color: rgb(p), thickness: 1.2, width: 4 }, name: NAMES[p],
-      mode: "lines+markers", line: { color: rgb(p), width: 2 }, marker: { size: 8, color: rgb(p) }, hovertemplate: "%{y:.2f} € / jour<extra>" + NAMES[p] + "</extra>" };
+      mode: "lines+markers", line: { color: rgb(p), width: 2 }, marker: { size: 8, color: rgb(p) }, hovertemplate: "%{y:.2f} € / épisode<extra>" + NAMES[p] + "</extra>" };
   });
   Plotly.react("pNoise", traces, pl({ xaxis: { title: { text: "écart-type de l'erreur sur le départ annoncé (min)" }, tickvals: M.noises },
-    yaxis: { title: { text: "profit net moyen (€ / jour)" } }, layout: { hovermode: "closest" } }), CFG);
+    yaxis: { title: { text: "profit net moyen (€ / épisode)" } }, layout: { hovermode: "closest" } }), CFG);
 }
 
 // ---------- contrat ----------
@@ -579,12 +589,12 @@ function renderContract() {
     const none = D.summary[key(p, "none", S.noise)].slice(0, n).map(d => d.J);
     const g = M.discounts.map(dc => D.summary[key(p, "all", S.noise, dc)].slice(0, n).map((d, i) => d.J - none[i]));
     return { x: M.discounts.map(d => Math.round(d * 100)), y: g.map(mean), error_y: { type: "data", array: g.map(se), color: rgb(p), thickness: 1.2, width: 4 },
-      name: NAMES[p], mode: "lines+markers", line: { color: rgb(p), width: 2 }, marker: { size: 8, color: rgb(p) }, hovertemplate: "%{y:+.2f} € / jour<extra>" + NAMES[p] + "</extra>" };
+      name: NAMES[p], mode: "lines+markers", line: { color: rgb(p), width: 2 }, marker: { size: 8, color: rgb(p) }, hovertemplate: "%{y:+.2f} € / épisode<extra>" + NAMES[p] + "</extra>" };
   });
   Plotly.react("pContract", traces, pl({ xaxis: { title: { text: "rabais δ (%)" }, tickvals: M.discounts.map(d => Math.round(d * 100)) },
-    yaxis: { title: { text: "gain du contrat (€ / jour)" }, zeroline: true, zerolinewidth: 1.5 }, layout: { hovermode: "closest" } }), CFG);
+    yaxis: { title: { text: "gain du contrat (€ / épisode)" }, zeroline: true, zerolinewidth: 1.5 }, layout: { hovermode: "closest" } }), CFG);
   const best = Math.max(...traces.flatMap(t => t.y));
-  $("contractNote").innerHTML = best > 0 ? `Le contrat rapporte au mieux <b>${eur(best)}</b> par jour (erreur ${S.noise} min).`
+  $("contractNote").innerHTML = best > 0 ? `Le contrat rapporte au mieux <b>${eur(best)}</b> par épisode (erreur ${S.noise} min).`
     : `Avec ces paramètres, <b>le contrat fait perdre de l'argent</b> : chaque kWh retiré en V2G est remboursé au conducteur ~${fx(M.base_price * (1 - M.discount), 2)} € mais revendu au réseau au prix de marché (~0,10–0,20 €). La flexibilité ne vaut son prix qu'avec un V2G mieux rémunéré ou un réseau plus contraint.`;
 }
 
@@ -598,29 +608,29 @@ function flexValue(p, n) {           // gain du contrat + rabais payé = valeur 
   return { v, acc, disc, gain: all.slice(0, k).map((d, i) => d.J - none[i].J) };
 }
 function renderTiles() {
-  const n = M.trained_on.noise, mJ = (p, o = "none") => mean(days(p, o, n).map(d => d.J));
+  const n = M.noises.includes(M.trained_on?.noise) ? M.trained_on.noise : M.noises[0], mJ = (p, o = "none") => mean(days(p, o, n).map(d => d.J));
   const tiles = [];
-  if (has("MPC", "none", n)) tiles.push([eur(mJ("MPC")), "MPC (commande optimale), profit net moyen par jour"]);
-  if (has("MPC", "none", n) && has("Oracle", "none", n)) tiles.push([fx(100 * mJ("MPC") / mJ("Oracle"), 1) + " %", "de l'optimum (oracle) atteint par le MPC"]);
+  if (has("MPC", "none", n)) tiles.push([eur(mJ("MPC")), "MPC (commande prédictive), profit net moyen par épisode"]);
+  if (has("MPC", "none", n) && has("Oracle", "none", n)) tiles.push([fx(100 * mJ("MPC") / mJ("Oracle"), 1) + " %", "du profit du contrôleur clairvoyant (pas une borne)"]);
   const best = ["PPO-horizon", "PPO"].find(p => has(p, "none", n));
-  if (best) tiles.push([eur(mJ(best)), `${NAMES[best]}, profit net moyen par jour`]);
+  if (best) tiles.push([eur(mJ(best)), `${NAMES[best]}, profit net moyen par épisode`]);
   if (has("MPC", "all", n)) { const f = flexValue("MPC", n); tiles.push([(mean(f.v) >= 0 ? "+" : "") + fx(mean(f.v) / f.acc, 2) + " €", `valeur de la flexibilité par conducteur (rabais : ${fx(f.disc / f.acc, 2)} €)`]); }
-  tiles.push(["0 kW", `de surcharge sur ${D.checks.episodes} journées simulées`]);
+  tiles.push([fx(D.checks.max_overload_kw, 3) + " kW", `de surcharge sur ${D.checks.episodes} épisodes simulés`]);
   $("tiles").innerHTML = tiles.map(([b, s]) => `<div class="tile"><b>${b}</b><span>${s}</span></div>`).join("");
 }
 function renderFindings() {
   const n = S.noise, o = S.offer, J = (p, oo = o) => days(p, oo, n).map(d => d.J), li = [];
   const cmp = (a, b) => { const d = paired(J(a), J(b)); return { m: mean(d), e: se(d), w: Math.round(100 * d.filter(x => x > 0).length / d.length) }; };
   if (has("MPC", o, n) && has("PriceAware", o, n)) { const c = cmp("MPC", "PriceAware");
-    li.push(`<b>Le MPC bat la meilleure règle simple</b> : ${c.m >= 0 ? "+" : ""}${eur(c.m)} ± ${fx(c.e, 2)} par jour face à PriceAware, meilleur ${c.w} % des jours.`); }
+    li.push(`<b>MPC comparé à PriceAware</b> : ${c.m >= 0 ? "+" : ""}${eur(c.m)} ± ${fx(c.e, 2)} par épisode face à PriceAware, meilleur ${c.w} % des jours.`); }
   if (has("Oracle", o, n) && has("MPC", o, n)) { const c = cmp("Oracle", "MPC");
-    li.push(`<b>Le MPC frôle l'optimum</b> : il atteint ${fx(100 * mean(J("MPC")) / mean(J("Oracle")), 1)} % de l'oracle ; connaître tout l'avenir ne rapporterait que ${eur(c.m)} de plus par jour.`); }
+    li.push(`<b>Comparaison au contrôleur clairvoyant</b> : il atteint ${fx(100 * mean(J("MPC")) / mean(J("Oracle")), 1)} % de l'oracle ; écart mesuré avec ce modèle approximatif : ${eur(c.m)} de plus par épisode.`); }
   if (has("PPO-horizon", o, n) && has("PPO", o, n)) { const c = cmp("PPO-horizon", "PPO");
-    li.push(`<b>L'horizon de prix aide PPO</b> : ${c.m >= 0 ? "+" : ""}${eur(c.m)} ± ${fx(c.e, 2)} par jour, mais PPO-horizon reste à ${fx(100 * mean(J("PPO-horizon")) / mean(J(has("Oracle", o, n) ? "Oracle" : "MPC")), 1)} % ${has("Oracle", o, n) ? "de l'oracle" : "du MPC"} : il tient moins bien les garanties.`); }
+    li.push(`<b>PPO-horizon comparé à PPO</b> : ${c.m >= 0 ? "+" : ""}${eur(c.m)} ± ${fx(c.e, 2)} par épisode (différence appariée, erreur standard).`); }
   if (has("MPC", "all", n)) { const f = flexValue("MPC", n);
-    li.push(`<b>Le contrat ne rapporte pas</b> : exploitée au mieux (MPC), la flexibilité vaut ${fx(mean(f.v), 2)} € par jour, soit ${fx(mean(f.v) / f.acc, 2)} € par conducteur qui accepte, alors que le rabais de ${Math.round(M.discount * 100)} % lui coûte ${fx(f.disc / f.acc, 2)} €. Gain du contrat : ${eur(mean(f.gain))} par jour.`);
+    li.push(`<b>Effet de l'offre à tous</b> : exploitée par le MPC, la flexibilité vaut ${fx(mean(f.v), 2)} € par épisode, soit ${fx(mean(f.v) / f.acc, 2)} € par conducteur qui accepte, alors que le rabais de ${Math.round(M.discount * 100)} % lui coûte ${fx(f.disc / f.acc, 2)} €. Gain du contrat : ${eur(mean(f.gain))} par épisode.`);
     if (has("PriceAware", "all", n)) { const g = flexValue("PriceAware", n);
-      li.push(`<b>Le V2G « au jugé » détruit de la valeur</b> : PriceAware décharge ${fx(mean(days("PriceAware", "all", n).map(d => d.v2g_kwh)), 0)} kWh par jour et sa flexibilité vaut ${eur(mean(g.v))} par jour ; le MPC n'en décharge que ${fx(mean(days("MPC", "all", n).map(d => d.v2g_kwh)), 1)} kWh.`); }
+      li.push(`<b>Comparaison des stratégies V2G</b> : PriceAware décharge ${fx(mean(days("PriceAware", "all", n).map(d => d.v2g_kwh)), 0)} kWh par épisode et sa flexibilité vaut ${eur(mean(g.v))} par épisode ; le MPC n'en décharge que ${fx(mean(days("MPC", "all", n).map(d => d.v2g_kwh)), 1)} kWh.`); }
     if (mean(f.v) > 0) li.push(`À acceptation égale, le contrat deviendrait rentable vers un rabais de ${fx(100 * M.discount * mean(f.v) / f.disc, 1)} % (estimation grossière).`); }
   $("findings").innerHTML = li.length ? li.map(x => `<li>${x}</li>`).join("") : "<li>Ré-exporter les données avec le MPC et l'oracle pour cette analyse.</li>";
 }
@@ -638,7 +648,7 @@ function renderChecks() {
     ["|r<sub>t</sub> − somme de ses termes| max.", C.max_reward_gap.toExponential(1) + " €", C.max_reward_gap < 1e-6],
     ["|Σ bilans des VE − J| max.", C.max_ev_sum_gap.toExponential(1) + " €", C.max_ev_sum_gap < 1e-6],
     ["Mêmes conducteurs pour toutes les politiques", C.same_drivers_all_policies ? "oui" : "non", C.same_drivers_all_policies],
-    ["Journées simulées", String(C.episodes), true]];
+    ["Épisodes simulés", String(C.episodes), true]];
   $("checks").innerHTML = "<tr><th>Contrôle sur toutes les simulations</th><th>Valeur</th><th></th></tr>" +
     rows.map(([n, v, ok]) => `<tr><td>${n}</td><td>${v}</td><td class="${ok ? "ok" : "ko"}">${ok ? "✓" : "✗"}</td></tr>`).join("");
   const X = C.cross_check_evaluate_py || [];

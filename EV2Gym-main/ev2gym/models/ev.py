@@ -8,6 +8,28 @@ import math
 from typing import Tuple, Union
 
 
+def efficiency_at_current(efficiency, amps):
+    """Scalar fraction or measured {amps: percent} table, linearly interpolated.
+
+    Endpoints are held outside the table; an absent key must not turn 90% into 1%.
+    """
+    if isinstance(efficiency, dict):
+        if not efficiency:
+            raise ValueError("Efficiency table must not be empty")
+        samples = sorted((float(k), float(v)) for k, v in efficiency.items())
+        currents, values = np.array(samples, dtype=float).T
+        if not np.all(np.isfinite(currents)) or np.any(currents < 0):
+            raise ValueError("Efficiency current keys must be finite and nonnegative")
+        if not np.all(np.isfinite(values)) or np.any(values <= 0) or np.any(values > 100):
+            raise ValueError("Efficiency percentages must be in (0, 100]")
+        value = float(np.interp(abs(float(amps)), currents, values)) / 100
+    else:
+        value = float(efficiency)
+    if not np.isfinite(value) or not 0 < value <= 1:
+        raise ValueError("Efficiency must be finite and in (0, 1]")
+    return value
+
+
 class EV():
     '''
      which is used to represent the EVs in the environment.
@@ -179,8 +201,8 @@ class EV():
         # * self.timescale / 60
         self.abs_total_energy_exchanged += abs(self.current_energy)
 
-        # round up to the nearest 0.01 the current capacity
-        self.current_capacity = self.my_ceil(self.current_capacity, 2)
+        # Keep full precision internally: rounding creates unmetered battery energy.
+        # Round only when displaying or exporting measurements.
 
         self.active_steps.append(1 if self.actual_current != 0 else 0)
         return self.current_energy, self.actual_current
@@ -284,10 +306,7 @@ class EV():
         
         # if charge efficeincy is dict, then get the charge efficiency based on the current
         # current level
-        if isinstance(self.charge_efficiency, dict):
-            charge_efficiency = self.charge_efficiency.get(np.round(amps), 1)/100
-        else:
-            charge_efficiency = self.charge_efficiency
+        charge_efficiency = efficiency_at_current(self.charge_efficiency, amps)
         
         
         assert charge_efficiency > 0, f'charge_efficiency: {charge_efficiency}'
@@ -372,11 +391,7 @@ class EV():
             
         # if discharge efficeincy is dict, then get the discharge efficiency based on the current
         # current level
-        if isinstance(self.charge_efficiency, dict):
-            discharge_efficiency = self.discharge_efficiency.get(np.abs(np.round(amps)), 1)/100            
-            assert discharge_efficiency > 0
-        else:
-            discharge_efficiency = self.discharge_efficiency
+        discharge_efficiency = efficiency_at_current(self.discharge_efficiency, amps)
         
         given_energy = given_power * discharge_efficiency * self.timescale / 60
         if self.current_capacity + given_energy < self.min_battery_capacity:

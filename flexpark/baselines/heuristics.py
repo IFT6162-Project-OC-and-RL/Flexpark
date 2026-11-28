@@ -115,7 +115,7 @@ class PriceAware(_Policy):
             missing = target - ev.current_capacity
             steps_needed = math.ceil(max(missing, 0.0) / e_step)
 
-            prices = np.abs(sim.charge_prices[cs.id, t: t + tau])
+            prices = (-sim.charge_prices[cs.id, t: t + tau])
             price_now = prices[0]
 
             if steps_needed >= tau - self.margin:                       #  urgence

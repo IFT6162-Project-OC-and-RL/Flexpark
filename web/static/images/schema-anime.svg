@@ -1,0 +1,157 @@
+<svg id="schema-anim" viewBox="0 0 1000 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="schema-t">
+<title id="schema-t">Le réseau alimente un transformateur de 40 kW qui dessert dix bornes bidirectionnelles ; les véhicules sous contrat flexible renvoient de l'énergie au réseau (V2G).</title>
+<style>
+#schema-anim text{font-family:Inter,"Segoe UI",Arial,sans-serif;fill:#15222c}
+#schema-anim .mut{fill:#5b6b78}
+#schema-anim .flow{stroke-dasharray:6 8;animation:sa-flow 1.4s linear infinite}
+#schema-anim .flow.rev{animation-direction:reverse}
+#schema-anim .bob{animation:sa-bob 1.6s ease-in-out infinite}
+#schema-anim .bob.up{animation-name:sa-bobup}
+#schema-anim .fill{transform-box:fill-box;transform-origin:left center;animation:sa-fill 9s ease-in-out infinite}
+#schema-anim .drain{transform-box:fill-box;transform-origin:left center;animation:sa-drain 9s ease-in-out infinite}
+#schema-anim .bolt{animation:sa-pulse 2.4s ease-in-out infinite}
+#schema-anim .visit{animation:sa-visit 14s ease-in-out infinite}
+#schema-anim .visitc{animation:sa-visitc 14s linear infinite}
+#schema-anim .free{animation:sa-free 14s linear infinite}
+@keyframes sa-flow{to{stroke-dashoffset:-28}}
+@keyframes sa-bob{0%,100%{transform:translateY(-2px)}50%{transform:translateY(3px)}}
+@keyframes sa-bobup{0%,100%{transform:translateY(3px)}50%{transform:translateY(-2px)}}
+@keyframes sa-fill{0%{transform:scaleX(.25)}70%,100%{transform:scaleX(1)}}
+@keyframes sa-drain{0%,15%{transform:scaleX(.85)}55%{transform:scaleX(.55)}100%{transform:scaleX(.85)}}
+@keyframes sa-pulse{0%,100%{opacity:1}50%{opacity:.45}}
+@keyframes sa-visit{0%{transform:translateX(160px);opacity:0}4%{opacity:1}12%,78%{transform:translateX(0);opacity:1}90%{transform:translateX(160px);opacity:1}94%,100%{transform:translateX(160px);opacity:0}}
+@keyframes sa-visitc{0%,12%{opacity:0}13%,77%{opacity:1}78%,100%{opacity:0}}
+@keyframes sa-free{0%,9%{opacity:1}11%,82%{opacity:0}86%,100%{opacity:1}}
+@media (prefers-reduced-motion:reduce){#schema-anim *{animation:none!important}}
+</style>
+<defs>
+<symbol id="sa-car" viewBox="0 0 60 28">
+ <path d="M4 20 L8 10 Q10 6 15 6 L40 6 Q45 6 48 10 L56 16 L56 21 L4 21 Z" fill="currentColor"/>
+ <path d="M14 9 L20 9 L20 15 L10 15 Z M23 9 L38 9 L44 15 L23 15 Z" fill="#e4f1f1" opacity=".9"/>
+ <circle cx="16" cy="21.5" r="5" fill="#15222c"/><circle cx="44" cy="21.5" r="5" fill="#15222c"/>
+ <circle cx="16" cy="21.5" r="2" fill="#e4f1f1"/><circle cx="44" cy="21.5" r="2" fill="#e4f1f1"/>
+</symbol>
+</defs>
+<rect width="1000" height="330" rx="10" fill="#e4f1f1"/>
+<rect x="0" y="292" width="1000" height="38" fill="#cfdde2"/>
+
+<g stroke="#15222c" stroke-width="2.4" fill="none" stroke-linejoin="round">
+ <path d="M70 292 L92 120 L114 292 M80 215 L104 215 M84 175 L100 175 M76 140 L108 140 M66 128 L118 128"/>
+ <path d="M80 215 L100 175 M104 215 L84 175"/></g>
+<path id="sa-price" d="M30 70 L48 70 L48 58 L66 58 L66 44 L84 44 L84 62 L102 62 L102 78 L120 78 L120 66 L138 66 L138 50 L156 50" fill="none" stroke="#b8620f" stroke-width="2.6"/>
+<circle r="5" fill="#b8620f" stroke="#ffffff" stroke-width="2"><animateMotion dur="8s" repeatCount="indefinite"><mpath href="#sa-price"/></animateMotion></circle>
+<text x="30" y="30" font-size="15" font-weight="600">Réseau</text>
+<text x="30" y="96" font-size="13" class="mut">prix day-ahead (Pays-Bas)</text>
+<path d="M118 128 L240 128" stroke="#9fb0ba" stroke-width="3" fill="none"/>
+<path d="M118 128 L240 128" stroke="#0b7f86" stroke-width="3" fill="none" class="flow"/>
+<rect x="240" y="96" width="96" height="108" rx="6" fill="#ffffff" stroke="#15222c" stroke-width="2.4"/>
+<rect x="240" y="96" width="96" height="22" rx="6" fill="#15222c"/>
+<path class="bolt" d="M276 140 L266 162 L284 162 L272 186" fill="none" stroke="#b8620f" stroke-width="3" stroke-linejoin="round"/>
+<text x="288" y="226" font-size="15" font-weight="600" text-anchor="middle">Transformateur</text>
+<text x="288" y="246" font-size="14" text-anchor="middle" style="font-family:ui-monospace,Menlo,monospace">±40 kW</text>
+<path d="M336 128 L972 128" stroke="#9fb0ba" stroke-width="3" fill="none"/>
+<path d="M336 128 L972 128" stroke="#0b7f86" stroke-width="3" fill="none" class="flow"/>
+<rect x="370" y="128" width="4" height="62" fill="#15222c"/>
+<rect x="362" y="190" width="20" height="42" rx="3" fill="#ffffff" stroke="#15222c" stroke-width="2"/>
+<text x="372" y="216" font-size="13" text-anchor="middle" font-weight="600">1</text>
+<g>
+<path d="M382 205 Q396 205 396 250" fill="none" stroke="#0b7f86" stroke-width="2.5" class="flow"/>
+<g class="bob" style="animation-delay:-0.0s"><text x="394" y="166" font-size="16" text-anchor="middle" style="fill:#0b7f86">▼</text></g>
+</g>
+<use href="#sa-car" x="366" y="246" width="56" height="28" style="color:#0b7f86"/>
+<rect x="376" y="236" width="36" height="7" rx="1.5" fill="#ffffff" stroke="#15222c" stroke-width="1"/>
+<rect x="377" y="237" width="34" height="5" fill="#0b7f86" class="fill" style="animation-delay:-0.0s"/>
+<rect x="430" y="128" width="4" height="62" fill="#15222c"/>
+<rect x="422" y="190" width="20" height="42" rx="3" fill="#ffffff" stroke="#15222c" stroke-width="2"/>
+<text x="432" y="216" font-size="13" text-anchor="middle" font-weight="600">2</text>
+<g>
+<path d="M442 205 Q456 205 456 250" fill="none" stroke="#0b7f86" stroke-width="2.5" class="flow"/>
+<g class="bob" style="animation-delay:-1.3s"><text x="454" y="166" font-size="16" text-anchor="middle" style="fill:#0b7f86">▼</text></g>
+</g>
+<use href="#sa-car" x="426" y="246" width="56" height="28" style="color:#0b7f86"/>
+<rect x="436" y="236" width="36" height="7" rx="1.5" fill="#ffffff" stroke="#15222c" stroke-width="1"/>
+<rect x="437" y="237" width="34" height="5" fill="#0b7f86" class="fill" style="animation-delay:-1.3s"/>
+<rect x="490" y="128" width="4" height="62" fill="#15222c"/>
+<rect x="482" y="190" width="20" height="42" rx="3" fill="#ffffff" stroke="#15222c" stroke-width="2"/>
+<text x="492" y="216" font-size="13" text-anchor="middle" font-weight="600">3</text>
+<g>
+<path d="M502 205 Q516 205 516 250" fill="none" stroke="#b8620f" stroke-width="2.5" class="flow rev"/>
+<g class="bob up" style="animation-delay:-2.6s"><text x="514" y="166" font-size="16" text-anchor="middle" style="fill:#b8620f">▲</text></g>
+</g>
+<use href="#sa-car" x="486" y="246" width="56" height="28" style="color:#b8620f"/>
+<rect x="496" y="236" width="36" height="7" rx="1.5" fill="#ffffff" stroke="#15222c" stroke-width="1"/>
+<rect x="497" y="237" width="34" height="5" fill="#b8620f" class="drain" style="animation-delay:-2.6s"/>
+<rect x="550" y="128" width="4" height="62" fill="#15222c"/>
+<rect x="542" y="190" width="20" height="42" rx="3" fill="#ffffff" stroke="#15222c" stroke-width="2"/>
+<text x="552" y="216" font-size="13" text-anchor="middle" font-weight="600">4</text>
+<g>
+<path d="M562 205 Q576 205 576 250" fill="none" stroke="#0b7f86" stroke-width="2.5" class="flow"/>
+<g class="bob" style="animation-delay:-3.9s"><text x="574" y="166" font-size="16" text-anchor="middle" style="fill:#0b7f86">▼</text></g>
+</g>
+<use href="#sa-car" x="546" y="246" width="56" height="28" style="color:#0b7f86"/>
+<rect x="556" y="236" width="36" height="7" rx="1.5" fill="#ffffff" stroke="#15222c" stroke-width="1"/>
+<rect x="557" y="237" width="34" height="5" fill="#0b7f86" class="fill" style="animation-delay:-3.9s"/>
+<rect x="610" y="128" width="4" height="62" fill="#15222c"/>
+<rect x="602" y="190" width="20" height="42" rx="3" fill="#ffffff" stroke="#15222c" stroke-width="2"/>
+<text x="612" y="216" font-size="13" text-anchor="middle" font-weight="600">5</text>
+<g>
+<path d="M622 205 Q636 205 636 250" fill="none" stroke="#0b7f86" stroke-width="2.5" class="flow"/>
+<g class="bob" style="animation-delay:-5.2s"><text x="634" y="166" font-size="16" text-anchor="middle" style="fill:#0b7f86">▼</text></g>
+</g>
+<use href="#sa-car" x="606" y="246" width="56" height="28" style="color:#0b7f86"/>
+<rect x="616" y="236" width="36" height="7" rx="1.5" fill="#ffffff" stroke="#15222c" stroke-width="1"/>
+<rect x="617" y="237" width="34" height="5" fill="#0b7f86" class="fill" style="animation-delay:-5.2s"/>
+<rect x="670" y="128" width="4" height="62" fill="#15222c"/>
+<rect x="662" y="190" width="20" height="42" rx="3" fill="#ffffff" stroke="#15222c" stroke-width="2"/>
+<text x="672" y="216" font-size="13" text-anchor="middle" font-weight="600">6</text>
+<g>
+<path d="M682 205 Q696 205 696 250" fill="none" stroke="#0b7f86" stroke-width="2.5" class="flow"/>
+<g class="bob" style="animation-delay:-6.5s"><text x="694" y="166" font-size="16" text-anchor="middle" style="fill:#0b7f86">▼</text></g>
+</g>
+<use href="#sa-car" x="666" y="246" width="56" height="28" style="color:#0b7f86"/>
+<rect x="676" y="236" width="36" height="7" rx="1.5" fill="#ffffff" stroke="#15222c" stroke-width="1"/>
+<rect x="677" y="237" width="34" height="5" fill="#0b7f86" class="fill" style="animation-delay:-6.5s"/>
+<rect x="730" y="128" width="4" height="62" fill="#15222c"/>
+<rect x="722" y="190" width="20" height="42" rx="3" fill="#ffffff" stroke="#15222c" stroke-width="2"/>
+<text x="732" y="216" font-size="13" text-anchor="middle" font-weight="600">7</text>
+<g>
+<path d="M742 205 Q756 205 756 250" fill="none" stroke="#b8620f" stroke-width="2.5" class="flow rev"/>
+<g class="bob up" style="animation-delay:-7.8s"><text x="754" y="166" font-size="16" text-anchor="middle" style="fill:#b8620f">▲</text></g>
+</g>
+<use href="#sa-car" x="726" y="246" width="56" height="28" style="color:#b8620f"/>
+<rect x="736" y="236" width="36" height="7" rx="1.5" fill="#ffffff" stroke="#15222c" stroke-width="1"/>
+<rect x="737" y="237" width="34" height="5" fill="#b8620f" class="drain" style="animation-delay:-7.8s"/>
+<rect x="790" y="128" width="4" height="62" fill="#15222c"/>
+<rect x="782" y="190" width="20" height="42" rx="3" fill="#ffffff" stroke="#15222c" stroke-width="2"/>
+<text x="792" y="216" font-size="13" text-anchor="middle" font-weight="600">8</text>
+<g>
+<path d="M802 205 Q816 205 816 250" fill="none" stroke="#0b7f86" stroke-width="2.5" class="flow"/>
+<g class="bob" style="animation-delay:-0.1s"><text x="814" y="166" font-size="16" text-anchor="middle" style="fill:#0b7f86">▼</text></g>
+</g>
+<use href="#sa-car" x="786" y="246" width="56" height="28" style="color:#0b7f86"/>
+<rect x="796" y="236" width="36" height="7" rx="1.5" fill="#ffffff" stroke="#15222c" stroke-width="1"/>
+<rect x="797" y="237" width="34" height="5" fill="#0b7f86" class="fill" style="animation-delay:-0.1s"/>
+<rect x="850" y="128" width="4" height="62" fill="#15222c"/>
+<rect x="842" y="190" width="20" height="42" rx="3" fill="#ffffff" stroke="#15222c" stroke-width="2"/>
+<text x="852" y="216" font-size="13" text-anchor="middle" font-weight="600">9</text>
+<g>
+<path d="M862 205 Q876 205 876 250" fill="none" stroke="#0b7f86" stroke-width="2.5" class="flow"/>
+<g class="bob" style="animation-delay:-1.4s"><text x="874" y="166" font-size="16" text-anchor="middle" style="fill:#0b7f86">▼</text></g>
+</g>
+<use href="#sa-car" x="846" y="246" width="56" height="28" style="color:#0b7f86"/>
+<rect x="856" y="236" width="36" height="7" rx="1.5" fill="#ffffff" stroke="#15222c" stroke-width="1"/>
+<rect x="857" y="237" width="34" height="5" fill="#0b7f86" class="fill" style="animation-delay:-1.4s"/>
+<rect x="910" y="128" width="4" height="62" fill="#15222c"/>
+<rect x="902" y="190" width="20" height="42" rx="3" fill="#ffffff" stroke="#15222c" stroke-width="2"/>
+<text x="912" y="216" font-size="13" text-anchor="middle" font-weight="600">10</text>
+<g class="visitc">
+<path d="M922 205 Q936 205 936 250" fill="none" stroke="#0b7f86" stroke-width="2.5" class="flow"/>
+<g class="bob" style="animation-delay:-2.7s"><text x="934" y="166" font-size="16" text-anchor="middle" style="fill:#0b7f86">▼</text></g>
+</g>
+<g class="visit"><use href="#sa-car" x="906" y="246" width="56" height="28" style="color:#0b7f86"/>
+<rect x="916" y="236" width="36" height="7" rx="1.5" fill="#ffffff" stroke="#15222c" stroke-width="1"/>
+<rect x="917" y="237" width="34" height="5" fill="#0b7f86" class="fill" style="animation-delay:-2.7s"/></g><text class="mut free" x="936" y="272" font-size="13" text-anchor="middle">libre</text>
+<rect x="560" y="30" width="16" height="4" fill="#0b7f86"/><text x="582" y="37" font-size="14" class="mut">charge</text>
+<rect x="660" y="30" width="16" height="4" fill="#b8620f"/><text x="682" y="37" font-size="14" class="mut">décharge V2G (contrat flexible)</text>
+<text x="660" y="318" font-size="15" font-weight="600" text-anchor="middle">10 bornes bidirectionnelles</text>
+</svg>

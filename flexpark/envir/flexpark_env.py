@@ -1,5 +1,6 @@
 import os
 import tempfile
+from copy import deepcopy
 
 import ev2gym
 import yaml
@@ -37,7 +38,10 @@ def make_ev2gym_config(cfg: dict) -> str:
 
 def _load_yaml(path) -> dict:
     with open(path, encoding="utf-8") as f:
-        return yaml.safe_load(f)
+        cfg = yaml.safe_load(f)
+    if not isinstance(cfg, dict):
+        raise ValueError(f"Configuration must be a nonempty YAML mapping: {path}")
+    return cfg
 
 
 class FlexParkEnv(gym.Env):
@@ -55,7 +59,11 @@ class FlexParkEnv(gym.Env):
         self.battery_wear = float(cfg["flexpark"]["battery_wear"])  # κ, terme (d)
         self.penalty = float(cfg["flexpark"]["penalty"])            # λ, terme (e)
 
-        #  
+        if not np.isfinite(self.base_price) or self.base_price <= 0:
+            raise ValueError("base_price must be finite and strictly positive")
+        if any(not np.isfinite(x) or x < 0 for x in (self.battery_wear, self.penalty)):
+            raise ValueError("battery_wear and penalty must be finite and nonnegative")
+
         self.flexible = flexible_contract(
             discount=float(drivers_cfg["contract"]["discount"]),
             guarantee=float(drivers_cfg["contract"]["guarantee"]),
@@ -207,8 +215,50 @@ class FlexParkEnv(gym.Env):
         tr_upper = np.array([tr.max_power[t] for tr in sim.transformers]) - fixed
         tr_lower = np.array([tr.min_power[t] for tr in sim.transformers]) - fixed
 
-        return project_actions(powers, present, v2g, ev_ch, ev_dis, port_ch, port_dis,
+        safe = project_actions(powers, present, v2g, ev_ch, ev_dis, port_ch, port_dis,
                                port_tr, tr_upper, tr_lower)
+        # Exceptional fixed-load/PV overload: preview the actual simulator physics
+        # on copies (including efficiency, taper, SoC and shared station limits).
+        for w in range(len(tr_upper)):
+            if tr_lower[w] <= 0 <= tr_upper[w]:
+                continue
+            indices = np.flatnonzero(port_tr == w)
+            sign = -1.0 if tr_upper[w] < 0 else 1.0
+            rated = port_dis if sign < 0 else port_ch
+            maximum = ev_dis if sign < 0 else ev_ch
+            cap = np.divide(maximum, rated, out=np.zeros_like(maximum), where=rated > 0)
+            cap = np.minimum(cap, 1.0) * present
+            if sign < 0:
+                cap *= v2g
+            target = (tr_upper[w] if sign < 0 else tr_lower[w])
+            # Keep a small interior margin when there is room.
+            target += sign * min(1e-4, (tr_upper[w] - tr_lower[w]) / 2)
+            stations = [cs for cs in sim.charging_stations if cs.connected_transformer == w]
+            def preview(fraction):
+                candidate = safe.copy()
+                candidate[indices] = sign * cap[indices] * fraction
+                power = 0.0
+                for cs in stations:
+                    station_indices = [i for i, obj in enumerate(self._port_station) if obj is cs]
+                    trial = deepcopy(cs)
+                    trial.step(candidate[station_indices].copy(), 0.0, 0.0)
+                    power += trial.current_power_output
+                return candidate, power
+            best, maximum_power = preview(1.0)
+            if sign * maximum_power >= sign * target:
+                left, right = 0.0, 1.0
+                best_error = abs(maximum_power - target)
+                for _ in range(32):
+                    middle = (left + right) / 2
+                    candidate, predicted = preview(middle)
+                    if abs(predicted - target) < best_error:
+                        best, best_error = candidate, abs(predicted - target)
+                    if sign * predicted < sign * target:
+                        left = middle
+                    else:
+                        right = middle
+            safe[indices] = best[indices]
+        return safe
 
     def step(self, action):
         #Un pas de 15 minutes.
@@ -221,6 +271,11 @@ class FlexParkEnv(gym.Env):
         #6. nouvelles arrivées, observation
         
         action = np.asarray(action, dtype=float)
+        if action.shape != self.action_space.shape:
+            raise ValueError(f"Expected action shape {self.action_space.shape}, got {action.shape}")
+        if not np.all(np.isfinite(action)):
+            raise ValueError("Action must contain only finite values")
+        action = np.clip(action, -1.0, 1.0)
         offers, powers = action[:self.n_ports], action[self.n_ports:]
         sim, t = self.ev2gym, self.ev2gym.current_step
         events = []
@@ -260,7 +315,7 @@ class FlexParkEnv(gym.Env):
         #  cout U_t : énergie garantie non livrée aux VE qui partent
         leaving = list(sim.departing_evs)
         if terminated:                                             
-            leaving += [ev for ev in self.port_evs() if ev is not None]
+            leaving += [ev for ev in self.port_evs() if ev is not None and ev in active]
         cost = 0.0
         for ev in leaving:
             missing = max(0.0, ev.flex_e_guaranteed - ev.current_capacity)
@@ -278,16 +333,21 @@ class FlexParkEnv(gym.Env):
                 "profit": float(s["payment"] + s["grid"] - s["wear"] - self.penalty * missing),
             })
 
-        self._register_new_evs(events)
+        if not (terminated or truncated):
+            self._register_new_evs(events)
 
         info = {
             "cost": float(cost),                                    # U_t en kWh
             "terms": {"payment": float(payment), "grid": float(grid), "wear": float(wear),
                       "penalty": float(self.penalty * cost)},
             "overload_kw": float(sum(tr.get_how_overloaded() for tr in sim.transformers)),
+            "network_violation_kw": float(sum(
+                max(tr.current_power - tr.max_power[t], tr.min_power[t] - tr.current_power, 0.0)
+                for tr in sim.transformers)),
             "events": events,
         }
-        return build_observation(self), reward, terminated, truncated, info
+        return (np.zeros(self.observation_space.shape, dtype=np.float32) if terminated or truncated
+                else build_observation(self)), reward, terminated, truncated, info
 
 
 

@@ -182,5 +182,6 @@ results_grouped.csv
 tests/
 
 MPC EVCS V2G - v2/
-# Documents d explication personnels (non commités)
 explain/
+output/
+tmp/

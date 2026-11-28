@@ -39,6 +39,19 @@ def project_actions(   actions: np.ndarray,   present: np.ndarray,   v2g_allowed
     a_finale = a_ve.copy()
     for w in range(len(tr_upper_kw)):
         on_w = port_transformer == w
+        # A signed residual interval may require active compensation of fixed loads.
+        # Best effort if there is not enough permitted power; the wrapper reports
+        # the actual residual violation after checking battery physics.
+        if tr_upper_kw[w] < 0 or tr_lower_kw[w] > 0:
+            sign = -1.0 if tr_upper_kw[w] < 0 else 1.0
+            caps = np.minimum(cap_dis, 1.0) if sign < 0 else np.minimum(cap_ch, 1.0)
+            caps = np.where(present & (v2g_allowed if sign < 0 else True), caps, 0.0)
+            rated = port_max_discharge_kw if sign < 0 else port_max_charge_kw
+            available = float(np.sum(np.where(on_w, caps * rated, 0.0)))
+            required = -float(tr_upper_kw[w]) if sign < 0 else float(tr_lower_kw[w])
+            fraction = min(1.0, required / available) if available > 0 else 0.0
+            a_finale[on_w] = sign * caps[on_w] * fraction
+            continue
 
         charge_kw = float(np.sum(np.where(on_w & (a_finale > 0), a_finale, 0.0) * port_max_charge_kw))
         upper = max(float(tr_upper_kw[w]), 0.0) * (1 - _MARGIN)

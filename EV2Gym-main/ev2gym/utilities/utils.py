@@ -18,9 +18,10 @@ def get_statistics(env) -> Dict:
         [cs.total_energy_charged for cs in env.charging_stations]).sum()
     total_energy_discharged = np.array(
         [cs.total_energy_discharged for cs in env.charging_stations]).sum()
-    average_user_satisfaction = np.array(
-        [cs.get_avg_user_satisfaction() for cs in env.charging_stations
-         if cs.total_evs_served > 0]).mean()
+    served_satisfaction = [cs.get_avg_user_satisfaction() for cs in env.charging_stations
+                           if cs.total_evs_served > 0]
+    # Empty episodes are valid. Zero is a reporting sentinel, not a measured score.
+    average_user_satisfaction = float(np.mean(served_satisfaction)) if served_satisfaction else 0.0
 
     # get transformer overload from env.tr_overload
     total_transformer_overload = np.array(env.tr_overload).sum()
@@ -89,9 +90,9 @@ def get_statistics(env) -> Dict:
              'power_tracker_violation': power_tracker_violation,
              'tracking_error': tracking_error,
              'energy_tracking_error': energy_tracking_error,
-             'energy_user_satisfaction': np.mean(energy_user_satisfaction),
-             'std_energy_user_satisfaction': np.std(energy_user_satisfaction),
-             'min_energy_user_satisfaction': np.min(energy_user_satisfaction),
+             'energy_user_satisfaction': (float(np.mean(energy_user_satisfaction)) if energy_user_satisfaction.size else 0.0),
+             'std_energy_user_satisfaction': (float(np.std(energy_user_satisfaction)) if energy_user_satisfaction.size else 0.0),
+             'min_energy_user_satisfaction': (float(np.min(energy_user_satisfaction)) if energy_user_satisfaction.size else 0.0),
              'total_steps_min_emergency_battery_capacity_violation': total_steps_min_emergency_battery_capacity_violation,
              'total_transformer_overload': total_transformer_overload,
              'battery_degradation': battery_degradation,

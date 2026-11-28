@@ -21,7 +21,7 @@ def build_observation(fenv) -> np.ndarray:
     t_idx = min(t, T - 1)                         # après le dernier pas, on garde le dernier prix
 
     # partie globale 
-    prices = np.abs(sim.charge_prices[0])         # EV2Gym stocke les prix d'achat en négatif
+    prices = (-sim.charge_prices[0])         # EV2Gym stocke les prix d'achat en négatif
     price_now = prices[t_idx]
     price_next = prices[t_idx + 1: t_idx + 1 + PRICE_LOOKAHEAD]
     price_next_mean = price_next.mean() if len(price_next) else price_now

@@ -119,7 +119,7 @@
 <section class="hero teaser">
   <div class="container is-max-desktop">
     <div class="hero-body">
-      <img src="static/images/schema.jpg" alt="Le réseau alimente un transformateur de 40 kW qui dessert dix bornes bidirectionnelles ; deux véhicules sous contrat flexible renvoient de l'énergie au réseau">
+      <img src="static/images/schema-anime.svg" alt="Le réseau alimente un transformateur de 40 kW qui dessert dix bornes bidirectionnelles ; deux véhicules sous contrat flexible renvoient de l'énergie au réseau">
       <h2 class="subtitle has-text-centered">
         Un parking de 10 bornes bidirectionnelles derrière un transformateur de 40 kW. À l'arrivée, l'opérateur peut proposer un
         <b>contrat flexible</b> : un rabais de 15 % contre le droit de décharger la batterie (V2G) et une garantie réduite à 80 % de l'énergie demandée.
@@ -134,26 +134,29 @@
     <div class="columns is-centered has-text-centered">
       <div class="column is-four-fifths">
         <h2 class="title is-3">Résumé</h2>
+        <p class="notification is-warning">Résultats historiques antérieurs aux corrections du simulateur et des prix.
+        Les tableaux et figures ci-dessous restent des archives à recalculer ; ils ne valident pas le code corrigé.
+        Un épisode dure 28 heures. Le contrôleur clairvoyant n'est pas une borne d'optimalité.</p>
         <div class="content has-text-justified">
           <p>
             Les parkings publics équipés de bornes bidirectionnelles peuvent acheter l'électricité quand elle est bon marché et la revendre
             quand elle est chère. Encore faut-il que les conducteurs acceptent de céder cette flexibilité, et qu'on puisse l'exploiter malgré
             des heures de départ mal annoncées et un transformateur limité. Nous modélisons un parking de 10 bornes alimenté par un
-            transformateur de 40 kW, sur 28 journées réelles (simulateur EV2Gym, sessions de recharge ElaadNL, prix day-ahead néerlandais
+            transformateur de 40 kW, sur 28 épisodes historiques de 28 heures (simulateur EV2Gym, sessions de recharge ElaadNL, prix day-ahead néerlandais
             de mars 2023). Nous comparons une commande prédictive (MPC), un oracle qui connaît l'avenir, deux agents appris par
             renforcement (PPO et PPO-horizon) et trois règles simples (AFAP, ALAP, PriceAware).
           </p>
           <p>
-            Le MPC atteint <b>99,6 % de l'optimum</b> et reste robuste aux erreurs sur l'heure de départ. En revanche, aux paramètres
+            Le MPC atteint <b>99,6 % du profit du contrôleur clairvoyant</b> et reste robuste aux erreurs sur l'heure de départ. En revanche, aux paramètres
             étudiés, <b>le contrat flexible fait perdre de l'argent</b> : le rabais coûte environ 0,95 € par conducteur qui accepte,
             alors que la flexibilité qu'il achète ne rapporte presque rien.
           </p>
         </div>
         <div class="kfig">
-          <div><b>33,30 €</b><span>profit net moyen par jour du MPC</span></div>
-          <div><b>99,6 %</b><span>de l'optimum (oracle) atteint par le MPC</span></div>
-          <div class="o"><b>−3,82 €</b><span>par jour : effet du contrat à 15 % de rabais</span></div>
-          <div><b>0 kW</b><span>de surcharge sur 1 344 journées simulées</span></div>
+          <div><b>33,30 €</b><span>profit net moyen par épisode du MPC</span></div>
+          <div><b>99,6 %</b><span>du profit du contrôleur clairvoyant, sans garantie d’optimalité</span></div>
+          <div class="o"><b>−3,82 €</b><span>par épisode : effet du contrat à 15 % de rabais</span></div>
+          <div><b>0 kW</b><span>de surcharge sur 1 344 épisodes simulés</span></div>
         </div>
       </div>
     </div>
@@ -182,17 +185,17 @@
       <h2 class="title is-3 has-text-centered">Résultats</h2>
       <div id="results-carousel" class="carousel results-carousel">
         <div class="item">
-          <img src="static/images/res_profit.png" alt="Profit net moyen par jour pour chaque méthode" loading="lazy"/>
+          <img src="static/images/res_profit.png" alt="Profit net moyen par épisode pour chaque méthode" loading="lazy"/>
           <h2 class="subtitle has-text-centered">
-            Le MPC fait mieux que la meilleure règle simple (PriceAware) de +1,67 € par jour, 24 jours sur 28.
-            Connaître tout l'avenir (oracle) ne rapporterait que 0,12 € de plus par jour.
+            Le MPC fait mieux que la meilleure règle simple (PriceAware) de +1,67 € par épisode, 24 jours sur 28.
+            Connaître tout l'avenir (oracle) ne rapporterait que 0,12 € de plus par épisode.
           </h2>
         </div>
         <div class="item">
           <img src="static/images/res_noise.png" alt="Profit selon l'erreur sur l'heure de départ annoncée" loading="lazy"/>
           <h2 class="subtitle has-text-centered">
-            ALAP, qui charge au dernier moment, s'effondre quand les conducteurs partent plus tôt qu'annoncé (27,57 € → 3,27 € par jour).
-            Le MPC, avec 30 min de marge, ne perd qu'environ 1 € par jour à 60 min d'erreur.
+            ALAP, qui charge au dernier moment, s'effondre quand les conducteurs partent plus tôt qu'annoncé (27,57 € → 3,27 € par épisode).
+            Le MPC, avec 30 min de marge, ne perd qu'environ 1 € par épisode à 60 min d'erreur.
           </h2>
         </div>
         <div class="item">
@@ -205,7 +208,7 @@
         <div class="item">
           <img src="static/images/res_learning.png" alt="Courbes d'apprentissage de PPO et PPO-horizon" loading="lazy"/>
           <h2 class="subtitle has-text-centered">
-            Avec 12 h de prix et l'urgence de chaque véhicule dans son observation, PPO-horizon gagne 2,90 € par jour de plus que PPO (21 jours sur 28).
+            Avec 12 h de prix et l'urgence de chaque véhicule dans son observation, PPO-horizon gagne 2,90 € par épisode de plus que PPO (21 jours sur 28).
           </h2>
         </div>
       </div>
@@ -237,13 +240,13 @@
   <div class="container is-max-desktop content">
     <h2 class="title is-3">Méthode</h2>
     <p>Simulation par pas de 15 minutes, de 5 h à 9 h le lendemain (112 pas). Le transformateur est limité à ±40 kW et une projection
-    de sécurité ramène toute action dans les limites. Les mêmes conducteurs sont rejoués pour toutes les méthodes, et l'offre de contrat
+    de sécurité réduit les violations et signale les dépassements résiduels si les ressources disponibles ne suffisent pas. Les mêmes conducteurs sont rejoués pour toutes les méthodes, et l'offre de contrat
     est imposée (à personne ou à tout le monde) pour comparer à armes égales.</p>
     <p><b>Le contrat.</b> À l'arrivée de chaque véhicule <i>ij</i>, l'opérateur décide de proposer ou non (o<sub>ij</sub> ∈ {0, 1}) un contrat flexible :
     le droit d'utiliser la voiture pour le V2G et une garantie réduite à une fraction ρ de l'énergie demandée, contre un rabais δ.
     Le conducteur accepte (a<sub>ij</sub> = 1) avec une probabilité logit p<sub>ij</sub> ; le contrat est en vigueur si v<sub>ij</sub> = o<sub>ij</sub>a<sub>ij</sub> = 1.</p>
     <p><b>Objectif : le profit net de l'opérateur sur la journée</b></p>
-    <div class="eq">max J = Σ<sub>t</sub> [ Σ<sub>i,j</sub> ( π<sup>ch</sup>(1 − δv<sub>ij</sub>)(P<sup>ch</sup><sub>ij,t</sub> + P<sup>dis</sup><sub>ij,t</sub>) − c<sup>ch</sup><sub>t</sub>P<sup>ch</sup><sub>ij,t</sub> + c<sup>dis</sup><sub>t</sub>P<sup>dis</sup><sub>ij,t</sub> − κ(P<sup>ch</sup><sub>ij,t</sub> − P<sup>dis</sup><sub>ij,t</sub>) ) Δt − λU<sub>t</sub> ]</div>
+    <div class="eq">max J = Σ<sub>t</sub> [ Σ<sub>i,j</sub> ( π<sup>ch</sup>(1 − δv<sub>ij</sub>)(P<sup>ch</sup><sub>ij,t</sub> + P<sup>dis</sup><sub>ij,t</sub>) − c<sup>ch</sup><sub>t</sub>P<sup>ch</sup><sub>ij,t</sub> − c<sup>dis</sup><sub>t</sub>P<sup>dis</sup><sub>ij,t</sub> − κ(P<sup>ch</sup><sub>ij,t</sub> − P<sup>dis</sup><sub>ij,t</sub>) ) Δt − λU<sub>t</sub> ]</div>
     <p style="margin-top:.6rem">(a) paiement du conducteur, réduit si le contrat est en vigueur, l'énergie reprise en V2G étant remboursée ;
     (b) achat au réseau au prix variable ; (c) revente V2G ; (d) usure de la batterie dans les deux sens ;
     (e) pénalité λ par kWh promis mais non livré aux véhicules qui partent. Valeurs utilisées : π<sup>ch</sup> = 0,40 €/kWh, κ = 0,05 €/kWh,
@@ -268,7 +271,7 @@
       <thead><tr><th>Méthode</th><th style="text-align:left">Principe</th></tr></thead>
       <tbody>
         <tr><td><b>MPC</b></td><td style="text-align:left;white-space:normal">Programme linéaire sur les 12 h suivantes, résolu à chaque pas ; garanties au départ annoncé avec 30 min de marge.</td></tr>
-        <tr><td><b>Oracle</b></td><td style="text-align:left;white-space:normal">Le même programme, avec les vrais départs et les véhicules à venir : le plafond atteignable.</td></tr>
+        <tr><td><b>Oracle</b></td><td style="text-align:left;white-space:normal">Le même programme, avec les vrais départs et les véhicules à venir : un comparateur clairvoyant approximatif, pas une borne certifiée.</td></tr>
         <tr><td><b>PPO</b></td><td style="text-align:left;white-space:normal">Agent appris (53 observations), entraîné 700 000 pas avec 30 min d'erreur et δ = 15 %.</td></tr>
         <tr><td><b>PPO-horizon</b></td><td style="text-align:left;white-space:normal">PPO avec 12 h de prix et l'urgence de chaque véhicule (110 observations).</td></tr>
         <tr><td><b>AFAP, ALAP</b></td><td style="text-align:left;white-space:normal">Heuristiques d'EV2Gym : charger dès l'arrivée, ou au dernier moment.</td></tr>
@@ -277,7 +280,7 @@
     </table>
     </div>
 
-    <h3 class="title is-4" style="margin-top:2rem">Profit net moyen par jour (€) selon l'erreur sur le départ annoncé</h3>
+    <h3 class="title is-4" style="margin-top:2rem">Profit net moyen par épisode (€) selon l'erreur sur le départ annoncé</h3>
     <div class="table-wrap">
     <table>
       <thead><tr><th>Méthode</th><th>0 min</th><th>30 min</th><th>60 min</th></tr></thead>
@@ -296,7 +299,7 @@
 
     <h3 class="title is-4" style="margin-top:2rem">Vérifications</h3>
     <ul>
-      <li>Surcharge maximale du transformateur : 0 kW sur 1 344 journées simulées.</li>
+      <li>Surcharge maximale du transformateur : 0 kW sur 1 344 épisodes simulés.</li>
       <li>Aucune énergie V2G retirée sans contrat.</li>
       <li>Récompense égale à la somme de ses termes, et somme des bilans des véhicules égale à J (écart 0).</li>
       <li>J recoupé à l'identique par un second script (<code>evaluate.py</code>) pour les 7 méthodes.</li>
