@@ -15,6 +15,7 @@ from evaluate import run_episode                 # même fonction que pour les h
 from flexpark.baselines.heuristics import AFAP, PriceAware
 from flexpark.envir.flexpark_env import FlexParkEnv
 from flexpark.envir.observation import build_observation
+from flexpark.agents.ppo_lagrangian import PPOLagrangian
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -47,12 +48,27 @@ def main() -> None:
     args = parser.parse_args()
 
 
-    out = ROOT / "results" / "models" / f"ppo_sb3_{Path(args.config).stem}_{args.timesteps}_seed{args.seed}"
+    #out = ROOT / "results" / "models" / f"ppo_sb3_{Path(args.config).stem}_{args.timesteps}_seed{args.seed}"
+    out = ROOT / "results" / "models" / f"ppo_lagrangian_{Path(args.config).stem}_{args.timesteps}_seed{args.seed}"
     out.mkdir(parents=True, exist_ok=True)
 
-    train_env = Monitor(PenalizedReward(FlexParkEnv(args.config, args.drivers)), filename=str(out / "monitor"))
-    model = PPO("MlpPolicy", train_env, n_steps=1120, batch_size=112, learning_rate=3e-4,
-                gamma=0.99, seed=args.seed, verbose=1)
+    #train_env = Monitor(PenalizedReward(FlexParkEnv(args.config, args.drivers)), filename=str(out / "monitor"))
+    train_env = Monitor(FlexParkEnv(args.config, args.drivers),filename=str(out / "monitor"))
+    #model = PPO("MlpPolicy", train_env, n_steps=1120, batch_size=112, learning_rate=3e-4,
+    #            gamma=0.99, seed=args.seed, verbose=1)
+    model = PPOLagrangian(
+        "MlpPolicy",
+        train_env,
+        cost_limit=1.0,
+        dual_learning_rate=0.05,
+        initial_multiplier=1.0,
+        n_steps=1120,
+        batch_size=112,
+        learning_rate=3e-4,
+        gamma=0.99,
+        seed=args.seed,
+        verbose=1,
+    )
     start = time.time()
     model.learn(total_timesteps=args.timesteps)
 
