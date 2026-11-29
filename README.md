@@ -1,57 +1,229 @@
 # FlexPark
 
-FlexPark offers every driver a 15% tariff discount in exchange for V2G consent and a departure guarantee of 80% of their requested **additional** energy. Acceptance determines the tariff and consent for the entire session. Drivers who decline retain the full tariff and full request as their departure target. The policy learns signed charging and discharging currents, not who receives an offer. EV2Gym supplies the physical simulation and ElaadNL-derived workplace arrivals through its constructor, `reset()`, and `step()`. No vendor baseline, evaluator, optimizer, or prebuilt RL algorithm is called.
+**Apprentissage par renforcement contraint pour l'achat et l'exploitation de la flexibilité V2G**
 
-## Run from the repository root
+Un opérateur de parking doit-il proposer un rabais aux conducteurs en échange du droit d'utiliser leur batterie (V2G) ? Et à qui ? FlexPark étend le simulateur [EV2Gym](https://github.com/StavrosOrf/EV2Gym) en plaçant le conducteur au centre : il accepte ou refuse un contrat, et annonce une heure de départ imprécise.
 
-```powershell
-python -m pip install -r requirements.txt
-python -m scripts.benchmark --stock --episodes 1
-python -m scripts.benchmark --episodes 100 --output results/benchmark_table_vii.json
-python -m unittest discover -s tests -v
-python -m scripts.train --total-steps 8192
-python -m scripts.evaluate --episodes 20
-python -m scripts.plot_day
+---
+
+## 1. Installation
+
+Prérequis : [conda](https://docs.conda.io) et environ 3 Go d'espace disque (PyTorch en prend la majeure partie).
+
+```bash
+# depuis le dossier flexpark/
+conda create -n flexpark python=3.12 -y
+conda activate flexpark
+pip install -r requirements.txt
 ```
 
-`results/dispatch_evaluation/summary.json` contains paired bootstrap intervals and episode metrics. In the same directory, `trajectories.jsonl` records observations, contracts, requested and applied dispatch, and realized flows. `day.png` compares dispatch on a matched day (use `--seed` to select a day).
+`requirements.txt` installe aussi, en mode éditable :
+- `EV2Gym-main/` : la copie locale d'EV2Gym, plus récente que la version de pip ;
+- le projet lui-même (`-e .`), pour que les scripts et notebooks trouvent le paquet `flexpark`.
 
-## Model and code
+Vérification :
 
-- `flexpark/envir/`: one-time session offers, Bernoulli acceptance, noisy declared departure, and an independent cash ledger. The guarantee shortfall is charged at actual departure. The original request shortfall is reported separately and does not enter the reward.
-- `flexpark/envir/dispatch.py`: projects proposed currents against consent, hardware, battery, and separate transformer import/export budgets. Export below the departure target is allowed only when estimated recharge capacity shared across connected EVs permits it. This does not guarantee recovery when drivers leave early or capacity changes. Future planning uses day-ahead prices, persistence for net load, and near-term transformer limits. The projection does not schedule charging for PPO.
-- `flexpark/agents/ppo.py`: scratch PPO with a masked tanh-squashed Gaussian actor, critic, finite-horizon GAE, clipped surrogate loss, and entropy bonus. PPO scores policy proposals before the external safety projection. PyTorch supplies network primitives, gradients, and Adam. Training optimizes undiscounted operator profit after shortfall penalties (`gamma=1`).
-- `scripts/benchmark.py`: independent AFAP under the original simulator objective, not the FlexPark ledger. `scripts/evaluate.py` compares price-aware charge-only dispatch, heuristic V2G, and PPO; it verifies matching arrivals and acceptances across policies. The legacy offer experiment is still available via `train --policy offers` and is separate from dispatch.
-
-## Initial results
-
-The 100-day AFAP rerun gave **-21.46 EUR/day (sample SD 13.27)**, versus **-23.40 (SD 6.40)** in [EV2Gym Table VII](https://arxiv.org/html/2404.01849#S5.SS2). It matches the published size and horizon but not the original replay sample; the spread differs materially. Per-seed results are in `results/benchmark_table_vii.json`.
-
-For one 8,192-step dispatch PPO run (96 completed training days) and 20 held-out days:
-
-| Dispatch | Profit after penalty (EUR/day) | Guarantee shortfall (kWh/day) | Original-request shortfall (kWh/day) | EV export (kWh/day) | Customer savings (EUR/day) |
-|---|---:|---:|---:|---:|---:|
-| Charge-only | 18.93 | 1.78 | 11.72 | 0.00 | 2.32 |
-| Heuristic V2G | 18.85 | 1.90 | 11.84 | 0.71 | 2.32 |
-| Dispatch PPO | -9.41 | 23.85 | 28.51 | 2.93 | 2.10 |
-
-Each policy averaged 7.10 offers and 3.05 acceptances per day. Customer savings compare the actual bill with the standard tariff on the same net energy, not with a counterfactual that delivers more energy. PPO exported more but earned 28.34 EUR/day less than charge-only after penalties (paired 95% bootstrap interval [-33.88, -22.86]). There were no unexpected dispatch violations or transformer power overloads in evaluation; some intervals already violated a limit at idle. This is a single training run, not evidence of convergence. The 50-port scenario, sensitivity sweeps, and a custom perfect-information oracle are not implemented in this pilot.
-
-## Warm-started V2G experiment
-
-```powershell
-python -m scripts.train --policy residual --demo-days 32 --total-steps 8192
-python -m scripts.evaluate --checkpoint results/residual_ppo.pt --seed-start 2000000 --episodes 24
-python -m scripts.plot_day --directory results/residual_evaluation
+```bash
+python -m pytest tests/ -q          # doit afficher 63 passed
 ```
 
-The actor and critic first imitate the charge-only teacher on 32 days. Then PPO fine-tunes the actor relative to its frozen initial mean. A zero residual reproduces the actual charge-only scheduler, instead of relying on the accuracy of the imitation. Negative residuals can add export when the teacher is idle, subject to consent, safety, and either sale of surplus or a price-spread and buffered recharge test. `guarded_full` always takes the maximum allowed residual export, to distinguish the effect of the guard from the effect of learning. The discount, departure guarantee, tariffs, and economic objective are unchanged.
+L'avertissement `pkg_resources is deprecated` vient d'EV2Gym et peut être ignoré.
 
-| Dispatch | Profit after penalty (EUR/day) | Contract shortfall (kWh/day) | Original-request shortfall (kWh/day) | EV export (kWh/day) |
-|---|---:|---:|---:|---:|
-| Charge-only | 14.9755 | 1.67 | 10.62 | 0.000 |
-| Heuristic V2G | 15.0439 | 1.67 | 10.62 | 1.614 |
-| Guarded full export | 14.9847 | 1.67 | 10.62 | 0.062 |
-| Warm-started residual PPO | 14.9771 | 1.67 | 10.62 | 0.011 |
+**VS Code :** `Ctrl+Shift+P` → `Python: Select Interpreter` → `~/anaconda3/envs/flexpark`. Sinon, l'éditeur signale des imports introuvables et les tests lancés depuis l'éditeur échouent.
 
-The matched 24-day test used seeds separate from the earlier pilot. PPO earned 0.0016 EUR/day more than charge-only (paired 95% bootstrap interval [0.0000, 0.0047]), but less than the two V2G rules on average. Neither service metric worsened in this test, and no unexpected dispatch violations occurred. This is positive operator profit, not evidence of an economically material V2G gain from PPO. To assess that potential, benchmark the same controllers on prespecified export-price and flexibility scenarios rather than tuning on the test days.
+---
+
+## 2. Lancer le projet
+
+Toutes les commandes se lancent depuis le dossier `flexpark/`, avec l'environnement activé (`conda activate flexpark`).
+
+### Comparer les heuristiques
+
+```bash
+python scripts/evaluate.py --config configs/public_10.yaml --episodes 30 --out results/heuristics_public.json
+```
+
+Les heuristiques sont AFAP, AFAP-cible et ALAP (celles d'EV2Gym), ainsi que PriceAware, chacune avec ou sans offre de contrat. Elles jouent toutes **les mêmes journées** (graines 0 à n−1). Le script affiche un tableau du profit net J par jour (en €) et écrit le détail par journée dans le fichier `--out`. Comptez environ 1 min pour 30 journées.
+
+| Option | Défaut | Rôle |
+|---|---|---|
+| `--config` | `configs/workplace_10.yaml` | site simulé (`public_10.yaml` = parking public) |
+| `--drivers` | `configs/drivers.yaml` | contrat et modèle conducteur |
+| `--episodes` | 10 | nombre de journées |
+| `--out` | `results/heuristics.json` | fichier de résultats |
+
+### Comparer le MPC avec contrats
+
+```bash
+python scripts/evaluate.py --config configs/workplace_10.yaml --mpc --episodes 100 --seed-start 1000 --out results/mpc_workplace.json
+```
+
+Le MPC replanifie la recharge et la décharge à chaque pas selon les prix, les limites du site et l'incertitude sur les départs. Il évalue aussi la valeur d'une offre de contrat à l'arrivée. Le notebook [mpc_results.ipynb](notebooks/mpc_results.ipynb) présente le profit, la satisfaction au départ et une comparaison à graines identiques avec le MPC économique d'EV2Gym (`--ev2gym-mpc-only`, avec Gurobi).
+
+### Lancer la démonstration pour une présentation
+
+```bash
+python scripts/serve_webapp.py
+```
+
+Ouvrir [la démonstration locale](http://127.0.0.1:8765) avec l'environnement FlexPark activé. L'application lance une journée publique avec la graine 3069. On peut changer de site, de graine et d'incertitude sur les départs, comparer les contrôleurs et rejouer la journée pas à pas. Le code Python de chaque contrôleur apparaît sous les résultats.
+
+La démonstration utilise les fichiers locaux et fonctionne hors ligne. Les options Q-learning chargent les poids de `results/soft_q/`, produits par `python scripts/train_soft_q.py`. Le MPC d'EV2Gym requiert une licence Gurobi active. Le serveur recherche `gurobipy` dans l'environnement Python, puis dans `results/benchmark-deps/` si ce dossier existe. Utiliser `--port 8766` si le port par défaut est occupé.
+
+### Apprendre à choisir les réglages du MPC
+
+```bash
+python scripts/train_soft_q.py
+```
+
+Le Q-learning ajusté apprend à choisir chaque heure la marge sur le départ annoncé et la règle d'offre. Le MPC calcule les puissances à chaque pas. L'entraînement compare la mise à jour de Bellman régularisée par l'entropie à son équivalent sans entropie. Il sélectionne la température sur des journées de validation et évalue les modèles sur des graines distinctes. Les poids et les résultats sont enregistrés dans `results/soft_q/`. Le notebook [soft_q_results.ipynb](notebooks/soft_q_results.ipynb) présente la comparaison.
+
+### Entraîner l'agent PPO
+
+```bash
+python scripts/train.py --config configs/public_10.yaml --timesteps 300000
+```
+
+L'entraînement utilise le PPO de Stable-Baselines3, avec la récompense r_t − λ·U_t. Une journée compte 112 pas : 300 000 pas représentent environ 2 700 journées, soit environ 13 min sur CPU. À la fin, le script évalue l'agent face aux heuristiques, sur les mêmes journées.
+
+Tout est enregistré dans `results/models/ppo_sb3_<config>_<pas>_seed<graine>/` :
+
+| Fichier | Contenu |
+|---|---|
+| `model.zip` | le modèle entraîné (rechargeable avec `PPO.load`) |
+| `monitor.monitor.csv` | la récompense de chaque journée d'entraînement (courbe d'apprentissage) |
+| `evaluation.json` | la comparaison finale avec les heuristiques |
+| `*.yaml` | les configs utilisées, pour pouvoir reproduire l'entraînement |
+
+| Option | Défaut | Rôle |
+|---|---|---|
+| `--config` | `configs/workplace_10.yaml` | site simulé |
+| `--timesteps` | 50 000 | pas d'entraînement (50 000 = test rapide ; au moins 300 000 pour un résultat) |
+| `--eval-episodes` | 10 | journées de l'évaluation finale |
+| `--seed` | 0 | graine de PPO |
+
+### Voir les résultats dans le notebook
+
+```bash
+python -m ipykernel install --user --name flexpark --display-name "FlexPark"   # une seule fois
+jupyter notebook notebooks/resultats_entrainement.ipynb                      # ou l'ouvrir dans VS Code
+```
+
+Choisir le noyau **FlexPark**. Le notebook affiche :
+1. la courbe d'apprentissage (on peut la relancer **pendant** l'entraînement pour la voir avancer) ;
+2. l'évaluation finale ;
+3. la comparaison journée par journée avec PriceAware ;
+4. une journée jouée par l'agent : prix, puissance du transformateur, VE branchés et bilan de chaque départ.
+
+Il lit `results/heuristics_public.json` : lancer d'abord `evaluate.py` sur `public_10.yaml` (voir plus haut).
+
+### Utiliser l'environnement dans son propre code
+
+```python
+from flexpark.envir.flexpark_env import FlexParkEnv
+from flexpark.baselines.heuristics import PriceAware
+
+env = FlexParkEnv("configs/public_10.yaml", "configs/drivers.yaml")
+policy = PriceAware(offer="all")
+obs, info = env.reset(seed=0)
+done = False
+while not done:
+    obs, reward, done, truncated, info = env.step(policy.act(env))
+    for e in info["events"]:            # arrivées, contrats, départs (avec le bilan du VE)
+        print(e)
+env.close()
+```
+
+---
+
+## 3. Structure du projet
+
+```
+flexpark/
+├── README.md
+├── requirements.txt
+├── pyproject.toml          rend le paquet `flexpark` installable (pip install -e .)
+├── EV2Gym-main/            simulateur EV2Gym (copie locale, non modifiée)
+├── configs/
+│   ├── workplace_10.yaml   parking d'entreprise, 10 bornes
+│   ├── public_10.yaml      parking public, 10 bornes
+│   ├── workplace_50.yaml   test de généralisation, 50 bornes (à venir)
+│   └── drivers.yaml        contrat (δ, ρ), modèle d'acceptation, bruit sur le départ
+├── flexpark/
+│   ├── envir/              l'environnement
+│   │   ├── contracts.py
+│   │   ├── drivers.py
+│   │   ├── safety.py
+│   │   ├── observation.py
+│   │   └── flexpark_env.py
+│   ├── agents/             l'agent RL (à venir)
+│   │   ├── networks.py
+│   │   ├── ppo_lagrangian.py
+│   │   └── imitation.py
+│   └── baselines/
+│       ├── heuristics.py
+│       ├── mpc.py          contrôle prédictif avec contrats
+│       └── oracle_milp.py  (à venir)
+├── scripts/
+│   ├── evaluate.py
+│   ├── train.py
+│   └── ablations.py        (à venir)
+├── tests/                  63 tests
+├── notebooks/
+│   └── resultats_entrainement.ipynb
+├── results/                sorties des scripts
+└── docs/
+```
+
+### `configs/` : les réglages
+
+Ce sont des fichiers texte qui décrivent les expériences sans toucher au code. Pour changer une expérience, on change un fichier ici.
+
+| Fichier | Contenu |
+|---|---|
+| `workplace_10.yaml` | Cas V2G de l'article EV2Gym, réduit à 10 bornes, transformateur de 40 kW ; section `flexpark` : prix π, usure κ, pénalité λ |
+| `public_10.yaml` | Identique, en scénario public (arrivées toute la journée, week-ends inclus) |
+| `drivers.yaml` | Contrat flexible (rabais δ = 15 %, garantie ρ = 80 %), coefficients du logit d'acceptation, bruit sur le départ annoncé |
+
+### `flexpark/envir/` : l'environnement
+
+C'est le monde simulé, construit **autour** d'EV2Gym sans modifier son code (wrapper).
+
+| Fichier | Rôle |
+|---|---|
+| `contracts.py` | Les contrats c0 (par défaut) et c (flexible), l'énergie garantie E* |
+| `drivers.py` | La réaction des conducteurs : acceptation du contrat (logit), départ annoncé bruité |
+| `safety.py` | La projection de sécurité : pas de V2G sans contrat, jamais de surcharge du transformateur |
+| `observation.py` | Ce que l'agent voit à chaque pas : 3 nombres globaux + 5 par prise |
+| `flexpark_env.py` | L'assemblage : contrats à l'arrivée, sécurité, récompense r_t, coût U_t, journal d'événements |
+
+### `flexpark/baselines/` : les méthodes de comparaison
+
+| Fichier | Rôle |
+|---|---|
+| `heuristics.py` | Les heuristiques d'EV2Gym (AFAP, AFAP-cible, ALAP), via un adaptateur, et PriceAware (charge quand c'est bon marché, fait du V2G quand c'est cher) |
+| `mpc.py` | Contrôle prédictif avec offres de contrat et départs incertains |
+| `oracle_milp.py` | Solution parfaite avec Gurobi, qui connaît l'avenir (à venir) |
+
+### `flexpark/agents/` : l'agent RL (à venir)
+
+Pour l'instant, l'agent est le PPO de Stable-Baselines3 (`scripts/train.py`). Ce dossier accueillera le PPO-Lagrangien, où la pénalité λ est apprise au lieu d'être fixée.
+
+### `tests/` : les vérifications automatiques
+
+| Fichier | Vérifie |
+|---|---|
+| `test_contracts.py`, `test_drivers.py` | les contrats, l'acceptation, le départ annoncé |
+| `test_safety.py` | la projection : jamais de surcharge, jamais de V2G sans contrat |
+| `test_flexpark_env.py` | la construction de l'environnement |
+| `test_reward.py` | sur de vraies journées : la récompense est la somme de ses termes, les bilans par VE sont cohérents, deux politiques voient les mêmes conducteurs |
+
+---
+
+## En résumé
+
+```
+configs  →  envir (le monde) + baselines (les concurrents) + agent PPO
+         →  scripts/evaluate.py et scripts/train.py (lancer)
+         →  results/ et notebooks/ (analyser)
+```

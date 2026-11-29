@@ -1,4 +1,0 @@
-# Comparable rerun with published fleet size and horizon, not original replays.
-inherit_workplace_preset: true
-simulation_length: 85
-number_of_charging_stations: 10

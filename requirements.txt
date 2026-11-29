@@ -1,12 +1,28 @@
 # Dépendances Python du projet
-numpy
-PyYAML
-torch
-gymnasium
-pandas
-matplotlib
-networkx
+#
+# Installation (environnement conda dédié) :
+#   conda create -n flexpark python=3.12 -y
+#   conda activate flexpark
+#   pip install -r requirements.txt
+
+-e ./EV2Gym-main
+
 pandapower
-multicopula
 numba
-setuptools<81
+multicopula
+psutil
+setuptools<81      # EV2Gym utilise pkg_resources, retiré de setuptools 81+
+
+# FlexPark (le projet lui-même, pour que les scripts trouvent le paquet)
+-e .
+pyyaml
+scipy
+pytest
+
+# Apprentissage (scripts/train.py) et notebook
+torch
+stable-baselines3
+ipykernel
+
+# Oracle MILP (à venir) : nécessite une licence Gurobi (gratuite pour les universitaires)
+gurobipy
