@@ -94,7 +94,8 @@ class EV2Gym(gym.Env):
         np.random.seed(self.seed)
         random.seed(self.seed)
 
-        self.tr_seed = self.config['tr_seed']
+        self._configured_tr_seed = self.config['tr_seed']
+        self.tr_seed = self._configured_tr_seed
         if self.tr_seed == -1:
             self.tr_seed = self.seed
         self.tr_rng = np.random.default_rng(seed=self.tr_seed)
@@ -252,8 +253,7 @@ class EV2Gym(gym.Env):
         np.random.seed(self.seed)
         random.seed(self.seed)
 
-        if self.tr_seed == -1:
-            self.tr_seed = self.seed
+        self.tr_seed = self.seed if self._configured_tr_seed == -1 else self._configured_tr_seed
         self.tr_rng = np.random.default_rng(seed=self.tr_seed)
 
         self.current_step = 0
@@ -399,7 +399,7 @@ class EV2Gym(gym.Env):
         # Spawn EVs
         counter = self.total_evs_spawned
         for i, ev in enumerate(self.EVs_profiles[counter:]):
-            if ev.time_of_arrival == self.current_step + 1:
+            if ev.time_of_arrival == self.current_step + 1 and self.current_step + 1 < self.simulation_length:
                 ev = deepcopy(ev)
                 ev.reset()
                 ev.simulation_length = self.simulation_length

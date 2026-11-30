@@ -23,5 +23,12 @@ torch
 stable-baselines3
 ipykernel
 
-# Oracle MILP (à venir) : nécessite une licence Gurobi (gratuite pour les universitaires)
+# Dépendance héritée des modules EV2Gym ; FlexPark utilise HiGHS via SciPy.
 gurobipy
+
+# Solveur PL/MILP utilisé par MPC et contrôleur clairvoyant
+scipy>=1.9
+
+# Analyse et figures du pipeline
+matplotlib
+pandas

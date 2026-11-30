@@ -297,7 +297,8 @@ class Transformer():
             - a amps value if the transformer is overloaded
         '''
         if self.is_overloaded():
-            return np.abs(self.current_power - self.max_power[self.current_step])
+            return max(self.current_power - self.max_power[self.current_step],
+                       self.min_power[self.current_step] - self.current_power, 0.0)
         else:
             return 0
 

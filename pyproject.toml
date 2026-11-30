@@ -8,6 +8,12 @@ name = "flexpark"
 version = "0.1.0"
 description = "Apprentissage par renforcement contraint pour l'achat et l'exploitation de la flexibilité V2G"
 requires-python = ">=3.10"
+dependencies = ["numpy", "scipy>=1.9", "gymnasium", "pyyaml", "ev2gym==2.0.0"]
+
+[project.optional-dependencies]
+train = ["torch", "stable-baselines3"]
+test = ["pytest"]
+analysis = ["matplotlib", "pandas"]
 
 [tool.setuptools.packages.find]
 include = ["flexpark*"]

@@ -2,17 +2,16 @@ from dataclasses import dataclass
 
 
 def requested_energy(e_arrival: float, e_desired: float) -> float:
-    # calcule l'energie demandée par le véhicule en fonction de l'énergie souhaitée et de l'énergie disponible à l'arrivée
-    
-    return max(0, e_desired - e_arrival)
+    # Demande d’énergie positive, mesurée par rapport à l’énergie d’arrivée.
 
+    return max(0, e_desired - e_arrival)
 
 
 @dataclass(frozen=True)
 class Contract:
     name: str
-    discount: float     
-    guarantee: float  
+    discount: float
+    guarantee: float
     v2g_allowed: bool    #  (contrainte 25)
 
     def __post_init__(self) -> None:
@@ -26,7 +25,7 @@ class Contract:
             raise ValueError("v2g_allowed must be a boolean value")
 
     def guaranteed_energy(self, e_arrival: float, e_requested: float) -> float:
-        
+
         return e_arrival + self.guarantee * e_requested # equa 23)
 
     def price(self, base_price: float) -> float:
@@ -35,10 +34,10 @@ class Contract:
 
 
 def default_contract() -> Contract:
-    #c0 : prix plein, garantie totale, pas de V2G.
+    # Contrat standard : plein tarif, garantie totale et V2G interdit.
     return Contract(name="c0", discount=0.0, guarantee=1.0, v2g_allowed=False)
 
 
 def flexible_contract(discount: float = 0.15, guarantee: float = 0.8) -> Contract:
-    #c : rabais δ contre garantie ρ et permission V2G."""
+    # Contrat flexible : rabais δ, garantie ρ et autorisation V2G.
     return Contract(name="c", discount=discount, guarantee=guarantee, v2g_allowed=True)
