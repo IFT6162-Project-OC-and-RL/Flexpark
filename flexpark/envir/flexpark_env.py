@@ -21,19 +21,18 @@ from flexpark.envir.safety import project_actions
 
 
 def make_ev2gym_config(cfg: dict) -> str:
-    
-    cfg = dict(cfg) 
+
+    cfg = dict(cfg)
 
     if "ev_specs_file" in cfg:
         data_dir = os.path.join(os.path.dirname(ev2gym.__file__), "data")
         # basename : accepte aussi un ancien chemin du type ./ev2gym/data/xxx.json
         cfg["ev_specs_file"] = os.path.join(data_dir, os.path.basename(cfg["ev_specs_file"]))
 
-    # delete=False : le fichier doit survivre à la fermeture, car EV2Gym
+    # Conserve le fichier après fermeture pour permettre sa lecture par EV2Gym.
     with tempfile.NamedTemporaryFile("w", suffix=".yaml", delete=False, encoding="utf-8") as f:
         yaml.safe_dump(cfg, f)
         return f.name
-
 
 
 def _load_yaml(path) -> dict:
@@ -47,14 +46,14 @@ def _load_yaml(path) -> dict:
 class FlexParkEnv(gym.Env):
 
     def __init__(self, config_path: str, drivers_path: str, reveal_true_departure: bool = False):
-        # reveal_true_departure : si True, l'observation donne le VRAI départ au lieu du départ déclare
+        # reveal_true_departure : si True, l'observation donne le départ réel au lieu du départ déclaré
         super().__init__()
         self.reveal_true_departure = reveal_true_departure
 
         cfg = _load_yaml(config_path)
         drivers_cfg = _load_yaml(drivers_path)
 
-        # parametre de la fonction objectifs
+        # Paramètres économiques du profit net.
         self.base_price = float(cfg["flexpark"]["base_price"])      # π^ch, terme (a)
         self.battery_wear = float(cfg["flexpark"]["battery_wear"])  # κ, terme (d)
         self.penalty = float(cfg["flexpark"]["penalty"])            # λ, terme (e)
@@ -71,22 +70,21 @@ class FlexParkEnv(gym.Env):
         self.driver_params = load_driver_params(drivers_path)
         self.departure_params = load_departure_params(drivers_path)
 
-        # il ne calcule que (c) − (b) ; l'observation
-        #    est la notre 
+        # EV2Gym calcule le bilan réseau ; FlexPark fournit sa propre observation.
         self._ev2gym_config = make_ev2gym_config(cfg)
         self.ev2gym = EV2Gym(
             config_file=self._ev2gym_config,
-            state_function=etat_vide,       
+            state_function=etat_vide,
             reward_function=profit_reseau,   # EV2Gym ne renvoie que (c) − (b)
         )
 
         self.n_ports = self.ev2gym.number_of_ports
-        self.timescale = self.ev2gym.timescale                 
-        self.simulation_length = self.ev2gym.simulation_length 
+        self.timescale = self.ev2gym.timescale
+        self.simulation_length = self.ev2gym.simulation_length
 
         self.dt_hours = self.timescale / 60                    # durée d'un pas en heures
 
-        
+
         # (borne 0 port 0, borne 0 port 1, ..., borne 1 port 0, ...)
         self._port_station = [cs for cs in self.ev2gym.charging_stations for _ in range(cs.n_ports)]
 
@@ -115,8 +113,8 @@ class FlexParkEnv(gym.Env):
 
 
     def reset(self, seed=None, options=None):
-        # Nouvelle journee
-        
+
+
         super().reset(seed=seed)
         self.ev2gym.reset(seed=seed)
         self.rng = np.random.default_rng(seed)
@@ -127,16 +125,9 @@ class FlexParkEnv(gym.Env):
         return build_observation(self), {"events": events}
 
     def _register_new_evs(self, events: list) -> None:
-        #prépare chaque VE qui vient d'arriver (pas encore vu par notre environnment).
+        # Attache les paramètres du conducteur à chaque véhicule dès son arrivée.
+        # Les tirages indépendants des offres garantissent des comparaisons appariées.
 
-        #on attache nos informations directement sur l'objet VE d'EV2Gym : elles
-        #voyagent ainsi avec lui jusqu'à son départ.
-
-        #tous les tirages aléatoires du conducteur sont faits ICI, pour tous les
-        #VE, qu'on leur fasse une offre ou non : ξ (acceptation) et t̂_dep. Une
-        #politique qui propose et une qui ne propose pas voient donc exactement
-        #les mêmes conducteurs (comparaison équitable).
-        
         for ev in self.port_evs():
             if ev is None or hasattr(ev, "flex_id"):
                 continue
@@ -156,7 +147,7 @@ class FlexParkEnv(gym.Env):
             ev.flex_accepted = False
             ev.flex_p_accept = 0.0
             ev.flex_e_guaranteed = ev.flex_e_star_c0
-            
+
             ev.flex_session = {"payment": 0.0, "discount": 0.0, "grid": 0.0,
                                "wear": 0.0, "v2g_kwh": 0.0, "charged_kwh": 0.0}
 
@@ -172,10 +163,10 @@ class FlexParkEnv(gym.Env):
 
 
     def _decide_contracts(self, offers: np.ndarray, events: list) -> None:
-        # pour chaque VE en attente : offre o -> réponse a -> contrat 
+        # pour chaque VE en attente : offre o -> réponse a -> contrat
 
         # offre > 0 : on propose le contrat flexible c.
-      
+
 
         for i, ev in enumerate(self.port_evs()):
             if ev is None or ev.flex_contract is not None:
@@ -188,7 +179,7 @@ class FlexParkEnv(gym.Env):
 
             ev.flex_contract = self.flexible if ev.flex_accepted else self.default   # v = o · a
             ev.flex_e_guaranteed = ev.flex_contract.guaranteed_energy(
-                ev.battery_capacity_at_arrival, ev.flex_e_req)                     
+                ev.battery_capacity_at_arrival, ev.flex_e_req)
 
             events.append({
                 "type": "contract", "ev": ev.flex_id, "t": self.ev2gym.current_step,
@@ -199,7 +190,7 @@ class FlexParkEnv(gym.Env):
 
 
     def _safe_powers(self, powers: np.ndarray) -> np.ndarray:
-        
+
         sim, t = self.ev2gym, self.ev2gym.current_step
         evs = self.port_evs()
         present = np.array([ev is not None for ev in evs])
@@ -217,8 +208,8 @@ class FlexParkEnv(gym.Env):
 
         safe = project_actions(powers, present, v2g, ev_ch, ev_dis, port_ch, port_dis,
                                port_tr, tr_upper, tr_lower)
-        # Exceptional fixed-load/PV overload: preview the actual simulator physics
-        # on copies (including efficiency, taper, SoC and shared station limits).
+        # En cas de surcharge fixe, simule sur des copies la réponse physique des bornes.
+        # Inclut rendements, ralentissement de charge, énergie et limites partagées.
         for w in range(len(tr_upper)):
             if tr_lower[w] <= 0 <= tr_upper[w]:
                 continue
@@ -231,7 +222,7 @@ class FlexParkEnv(gym.Env):
             if sign < 0:
                 cap *= v2g
             target = (tr_upper[w] if sign < 0 else tr_lower[w])
-            # Keep a small interior margin when there is room.
+            # Conserve une marge intérieure lorsque l’intervalle le permet.
             target += sign * min(1e-4, (tr_upper[w] - tr_lower[w]) / 2)
             stations = [cs for cs in sim.charging_stations if cs.connected_transformer == w]
             def preview(fraction):
@@ -261,15 +252,9 @@ class FlexParkEnv(gym.Env):
         return safe
 
     def step(self, action):
-        #Un pas de 15 minutes.
+        # Applique les contrats et les puissances sécurisées, puis avance le simulateur.
+        # Comptabilise les échanges, les départs et les nouvelles arrivées.
 
-        #1. contrats des VE arrives au pas precedent
-        #2. projection de sécurité des puissances
-        #3. EV2Gym fait la physique et renvoie (c) − (b)
-        #4. on ajoute (a) paiement et (d) usure, VE par VE
-        #5. coût U_t (éq. 24) pour les VE qui partent
-        #6. nouvelles arrivées, observation
-        
         action = np.asarray(action, dtype=float)
         if action.shape != self.action_space.shape:
             raise ValueError(f"Expected action shape {self.action_space.shape}, got {action.shape}")
@@ -290,7 +275,7 @@ class FlexParkEnv(gym.Env):
         # grid = (c) − (b) via profit_reseau
         _, grid, terminated, truncated, _ = sim.step(safe)
 
-        
+
         payment = wear = 0.0
         for ev in active:
             e = ev.current_energy
@@ -314,7 +299,7 @@ class FlexParkEnv(gym.Env):
 
         #  cout U_t : énergie garantie non livrée aux VE qui partent
         leaving = list(sim.departing_evs)
-        if terminated:                                             
+        if terminated:
             leaving += [ev for ev in self.port_evs() if ev is not None and ev in active]
         cost = 0.0
         for ev in leaving:
@@ -350,14 +335,11 @@ class FlexParkEnv(gym.Env):
                 else build_observation(self)), reward, terminated, truncated, info
 
 
-
-
-
 def profit_reseau(env, total_costs, *args) -> float:
-  
+
     return total_costs
 
 
 def etat_vide(env, *args):
-    # obervation factice pour EV2Gym : on construit la vraie observation ailleurs
+    # Observation de substitution ; FlexPark construit l’observation de l’agent.
     return np.zeros(1)

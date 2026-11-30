@@ -1,10 +1,5 @@
-"""FlexParkEnvHorizon : le même environnement, avec l'observation « horizon de prix ».
-
-On HÉRITE de FlexParkEnv sans le modifier : la physique, les contrats, la
-sécurité, la récompense et le coût sont strictement identiques. Seule
-l'observation renvoyée par reset() et step() change (observation_horizon.py).
-Les résultats restent donc directement comparables à ceux de FlexParkEnv.
-"""
+"""Étend FlexParkEnv avec une observation de l'horizon de prix.
+La physique, les contrats et la récompense restent inchangés."""
 
 from __future__ import annotations
 

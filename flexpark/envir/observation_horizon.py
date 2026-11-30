@@ -1,28 +1,5 @@
-"""Observation « avec horizon de prix » pour PPO (version 2).
-
-Pourquoi
---------
-L'observation de base (observation.py) ne donne à PPO que le prix actuel et la
-moyenne de l'heure suivante. PriceAware, lui, regarde tous les prix jusqu'au
-départ annoncé de chaque VE. PPO ne pouvait donc pas savoir qu'il valait mieux
-attendre quelques heures pour charger moins cher.
-
-Cette version enrichit l'information de PPO sans reproduire toutes les données
-physiques ni les horizons variables consultés par PriceAware et le MPC :
-
-  partie globale (2 + H)  [ t / T,
-                            marge du transformateur / limite,
-                            prix des H prochains pas / π^ch   (H = 48 : 12 h) ]
-
-  par port (6)            [ présent, en attente, manque (E* − E)/capacité,
-                            temps avant le départ ANNONCÉ / T, V2G permis,
-                            urgence = pas nécessaires à pleine puissance / pas restants ]
-
-« urgence » vaut ~1 quand il faut charger à fond dès maintenant pour tenir la
-garantie : c'est l'information que PriceAware utilise pour sa règle d'urgence.
-
-Taille : 2 + H + 6·N  (110 pour H = 48 et N = 10).
-"""
+"""Construit l'observation PPO : état global, H prix futurs et six variables par port.
+La dimension est 2 + H + 6N ; l'urgence compare les pas de charge requis aux pas restants."""
 
 from __future__ import annotations
 
@@ -45,7 +22,7 @@ def build_observation_horizon(fenv) -> np.ndarray:
     t, T = sim.current_step, sim.simulation_length
     t_idx = min(t, T - 1)
 
-    # --- partie globale ---
+
     tr = sim.transformers[0]
     fixed = tr.inflexible_load[t_idx] + tr.solar_power[t_idx]
     headroom = (tr.max_power[t_idx] - fixed) / max(abs(tr.max_power[t_idx]), 1e-6)
@@ -54,7 +31,7 @@ def build_observation_horizon(fenv) -> np.ndarray:
         prices = np.pad(prices, (0, HORIZON - len(prices)), mode="edge")
     global_part = np.concatenate([[t / T, headroom], prices / fenv.base_price])
 
-    # --- un bloc par port ---
+
     ports = np.zeros((fenv.n_ports, PORT_FEATURES))
     for i, ev in enumerate(fenv.port_evs()):
         if ev is None:

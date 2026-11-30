@@ -11,7 +11,7 @@ import numpy as np
 
 
 def sigmoid(u: float) -> float:
-    if u >= 0 : 
+    if u >= 0 :
         return 1 / (1 + math.exp(-u))
     else:
         e = math.exp(u)
@@ -20,7 +20,7 @@ def sigmoid(u: float) -> float:
 
 @dataclass(frozen=True)
 class DriverParams:
-    #coefficients du logit d'acceptation.
+    # Coefficients du modèle logit d’acceptation.
 
     beta0: float           # β0
     beta_discount: float   # β_δ  (1/€)
@@ -28,11 +28,11 @@ class DriverParams:
 
 
 def load_driver_params(path: str | Path) -> DriverParams:
-    
+
     with Path(path).open("r", encoding="utf-8") as f:
         cfg = yaml.safe_load(f)
 
-  
+
     acceptance = cfg["acceptance"]
     return DriverParams(
         beta0=float(acceptance["beta0"]),
@@ -41,39 +41,36 @@ def load_driver_params(path: str | Path) -> DriverParams:
     )
 
 
-
 def acceptance_utility(
     contract: Contract, base_price: float, e_requested: float, params: DriverParams
 ) -> float:
-    # l'utilisateur accepte le contrat  avec certains doutes. (il calcule ce qu'il gagne et ce qu'il perd)
+    # Utilité du contrat : économie attendue moins risque sur l’énergie garantie.
     savings = contract.discount * base_price * e_requested       # € gagnés par le conducteur
     unguaranteed = (1 - contract.guarantee) * e_requested        # kWh qui ne sont plus garantis
     return params.beta0 + params.beta_discount * savings - params.beta_risk * unguaranteed
 
 
-
 def acceptance_probability(
     contract: Contract, base_price: float, e_requested: float, params: DriverParams
 ) -> float:
-    # applique une non linearité (sigmoïde) à l'utilité pour obtenir une probabilité d'acceptation entre 0 et 1.    
+
     u = acceptance_utility(contract, base_price, e_requested, params)
-    
+
     return sigmoid(u)
 
 
-
 def sample_acceptance(p: float, rng: np.random.Generator) -> bool:
-    # tire la réponse du conducteur : a ~ Bernoulli(p).
+    # Tire la réponse du conducteur selon une loi de Bernoulli de paramètre p.
 
     return bool(rng.random() < p)
 
 
 @dataclass(frozen=True)
 class DepartureParams:
-    #bruit sur le départ déclaré, en minutes."""
+    # Paramètres du bruit de départ, en minutes.
 
-    bias_minutes: float  
-    std_minutes: float   
+    bias_minutes: float
+    std_minutes: float
 
     def __post_init__(self) -> None:
         if self.std_minutes < 0:
@@ -98,13 +95,9 @@ def declare_departure(
     rng: np.random.Generator,
     max_step: int | None = None,
 ) -> int:
-    #eure de départ déclarée t̂_dep (en pas).
+    # Ajoute un bruit gaussien au départ réel, puis convertit les minutes en pas.
+    # Borne la déclaration entre le pas suivant l’arrivée et la fin de simulation.
 
-    #1. ε ~ N(bias, std²) en minutes, converti en pas : ε / timescale, arrondi.
-    #2. t̂_dep = t_dep + ε_pas.
-    #3. Bornes : on ne déclare pas un départ avant d'être resté au moins un pas
-    #   (t̂_dep ≥ t_arr + 1), ni après la fin de la simulation (t̂_dep ≤ max_step).
-    
     eps_minutes = rng.normal(params.bias_minutes, params.std_minutes)
     eps_steps = int(np.rint(eps_minutes / timescale))
     declared = max(t_departure + eps_steps, t_arrival + 1)
