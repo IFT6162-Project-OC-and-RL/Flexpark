@@ -1,0 +1,662 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FlexPark en direct</title>
+<meta name="description" content="Rejouez les vraies simulations FlexPark : véhicules qui arrivent et repartent, contrats V2G, transformateur, agent PPO face aux règles simples.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Source+Sans+3:wght@400;600;700&display=swap">
+<script src="https://cdn.jsdelivr.net/npm/plotly.js-basic-dist-min@2.35.2/plotly-basic.min.js"></script>
+<script src="data/results.js"></script>
+<style>
+:root{
+  --bg:#edf1f3; --panel:#ffffff; --ink:#15222c; --muted:#58697a; --line:#d2dbe1; --soft:#e3eaee;
+  --charge:#0b7f86; --dis:#b8620f; --over:#c1352c; --good:#0b7a3f; --accent:#1b4c8a;
+  --c-ppo:#2a78d6; --c-priceaware:#eb6834; --c-afap:#1baf7a; --c-alap:#eda100;
+  --c-mpc:#e87ba4; --c-oracle:#5f5e59; --c-ppo-horizon:#008300;
+  --f-disp:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  --f-body:"Source Sans 3","Segoe UI",Arial,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0d151b; --panel:#141f27; --ink:#e1e9ee; --muted:#8fa2b0; --line:#25343f; --soft:#1b2933;
+  --charge:#3ec3c1; --dis:#f0a24c; --over:#ff6e60; --good:#3fbf7a; --accent:#7fb0f0;
+  --c-ppo:#3987e5; --c-priceaware:#d95926; --c-afap:#199e70; --c-alap:#c98500;
+  --c-mpc:#d55181; --c-oracle:#a3a29b; --c-ppo-horizon:#0ca30c; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0d151b; --panel:#141f27; --ink:#e1e9ee; --muted:#8fa2b0; --line:#25343f; --soft:#1b2933;
+  --charge:#3ec3c1; --dis:#f0a24c; --over:#ff6e60; --good:#3fbf7a; --accent:#7fb0f0;
+  --c-ppo:#3987e5; --c-priceaware:#d95926; --c-afap:#199e70; --c-alap:#c98500;
+  --c-mpc:#d55181; --c-oracle:#a3a29b; --c-ppo-horizon:#0ca30c; color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-padding-top:90px}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 var(--f-body);
+  padding:20px max(16px,env(safe-area-inset-right,0px)) 48px max(16px,env(safe-area-inset-left,0px))}
+.wrap{max-width:1280px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+h1,h2,h3{font-family:var(--f-disp);letter-spacing:.01em;margin:0;text-wrap:balance}
+h1{font-size:clamp(28px,4vw,42px);font-weight:700;line-height:1.05}
+h2{font-size:22px;font-weight:600}
+h3{font-size:14px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+p{margin:0} .lede{color:var(--muted);max-width:80ch}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px;min-width:0}
+.mono,td{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.note{font-size:12.5px;color:var(--muted)}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+button,select{font:inherit;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:5px 9px}
+button{font-weight:600;cursor:pointer} button:hover{border-color:var(--muted)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.primary{background:var(--charge);border-color:var(--charge);color:var(--panel);min-width:86px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:4px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:var(--panel);font-weight:500;padding:5px 9px}
+.seg button.on{background:var(--accent);color:var(--panel)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.tile b{display:block;font:600 26px var(--f-disp)} .tile span{font-size:12.5px;color:var(--muted)}
+
+/* barre de commande */
+.ctrl{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+@media (min-width:981px){.ctrl{position:sticky;top:0;z-index:5}}
+.clock{font:600 34px/1 var(--f-disp);font-variant-numeric:tabular-nums;min-width:4.4ch}
+.date{font-size:12px;color:var(--muted);line-height:1.1}
+.btns{display:flex;gap:5px}
+.scrub{flex:1 1 200px;display:flex;align-items:center;gap:8px;min-width:0} .scrub input{width:100%}
+.ctl{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
+
+/* grille principale */
+.main{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:18px}
+@media (max-width:980px){.main{grid-template-columns:minmax(0,1fr)}}
+.col{display:flex;flex-direction:column;gap:18px;min-width:0}
+
+/* parking */
+.stalls{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
+.stall{border:1px dashed var(--line);border-radius:5px;padding:8px;min-height:150px;display:flex;flex-direction:column;gap:5px;position:relative;overflow:hidden;cursor:default}
+.stall.occ{border-style:solid;background:var(--soft);cursor:pointer}
+.stall.sel{outline:2px solid var(--accent);outline-offset:1px}
+.stall .hd{display:flex;justify-content:space-between;font:11px var(--f-mono);color:var(--muted)}
+.stall .empty{margin:auto;color:var(--muted);font-size:13px}
+.car{display:flex;align-items:center;gap:6px} .car svg{flex:none}
+.arrive{animation:arrive .6s ease-out} @keyframes arrive{from{transform:translateX(-40px);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.arrive{animation:none}}
+.batt{height:12px;border:1px solid var(--muted);border-radius:2px;position:relative;background:var(--panel)}
+.batt i{position:absolute;inset:0 auto 0 0;background:var(--charge);opacity:.75}
+.batt b{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink)}
+.pw{font:500 13px var(--f-mono)} .pw.ch{color:var(--charge)} .pw.dis{color:var(--dis)} .pw.idle{color:var(--muted)}
+.badge{display:inline-block;font:11px var(--f-mono);padding:0 5px;border-radius:3px;border:1px solid var(--line);color:var(--muted)}
+.badge.flex{border-color:var(--dis);color:var(--dis)}
+.dep{font-size:11px;color:var(--muted);line-height:1.3}
+.leave{position:absolute;right:6px;bottom:6px;font:11px var(--f-mono)}
+.leave.bad{color:var(--over)} .leave.ok{color:var(--good)}
+
+/* transformateur */
+.gauge{position:relative;height:26px;border:1px solid var(--line);border-radius:3px;background:var(--soft);overflow:hidden;margin-top:10px}
+.gauge .seg2{position:absolute;top:0;bottom:0}
+.gauge .zero{position:absolute;top:0;bottom:0;width:1px;background:var(--muted)}
+.gauge .lim{position:absolute;top:0;bottom:0;width:2px;background:var(--over)}
+.gl{display:flex;justify-content:space-between;font:11px var(--f-mono);color:var(--muted);margin-top:4px}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px 14px;margin-top:10px}
+.kv div{display:flex;flex-direction:column} .kv span{font-size:12px;color:var(--muted)} .kv strong{font:500 15px var(--f-mono)}
+
+/* courbes animées */
+.chart{width:100%;height:auto;display:block;touch-action:none;cursor:crosshair}
+.chart text{font:10px var(--f-mono);fill:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--muted);margin:4px 0}
+.legend i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:5px}
+.tip{position:fixed;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:5px 8px;font:12px var(--f-mono);z-index:20;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+
+/* journal, fiche */
+.log{font:12px var(--f-mono);display:flex;flex-direction:column;gap:3px;max-height:190px;overflow:auto}
+.log .w{color:var(--over)} .log .g{color:var(--good)} .log .c{color:var(--dis)}
+.card dl{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:8px 0 0;font-size:13px}
+.card dt{color:var(--muted)} .card dd{margin:0;font-family:var(--f-mono)}
+
+/* tableaux */
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-weight:600;color:var(--muted);font-size:12px;font-family:var(--f-body)}
+td:first-child,th:first-child{text-align:left}
+tr.cur td{background:var(--soft)}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+.ok{color:var(--good);font-weight:600} .ko{color:var(--over);font-weight:600}
+.plot{width:100%;height:320px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px} @media (max-width:820px){.grid2{grid-template-columns:1fr}}
+pre{background:var(--soft);padding:10px;border-radius:4px;overflow-x:auto;font:12px var(--f-mono)}
+.missing{border:1px solid var(--over)}
+/* bilan en direct */
+.liveJ{display:flex;flex-direction:column;gap:2px;min-width:150px}
+.liveJ b{font:600 22px/1 var(--f-disp);font-variant-numeric:tabular-nums}
+.liveJ small{font-size:12px;color:var(--muted)}
+table.live td,table.live th{font-size:12.5px;padding:5px 6px} table.live tr.tot td{font-weight:600;border-top:2px solid var(--line)}
+.flash{animation:flash .8s ease-out} @keyframes flash{from{background:color-mix(in srgb,var(--over) 30%,transparent)}to{background:transparent}}
+.flashg{animation:flashg .8s ease-out} @keyframes flashg{from{background:color-mix(in srgb,var(--charge) 22%,transparent)}to{background:transparent}}
+@media (prefers-reduced-motion:reduce){.flash,.flashg{animation:none}}
+.findings li{margin:4px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header style="display:flex;flex-direction:column;gap:8px">
+  <nav class="row" aria-label="Démonstrations FlexPark">
+    <a href="index.html" class="note" style="color:var(--accent);font-weight:600">Page du projet</a>
+    <a href="mpc/index.html" class="note" style="color:var(--accent);font-weight:600">MPC Lab · choix du seed</a>
+  </nav>
+  <h1>FlexPark : que vaut la flexibilité d'un conducteur ?</h1>
+  <p class="lede">Un parking public de 10 bornes bidirectionnelles et un transformateur de 40 kW. À l'arrivée, l'opérateur peut proposer
+  un <b>contrat flexible</b> : rabais de 15 % contre le droit de décharger la batterie (V2G) et une garantie réduite à 80 % de l'énergie demandée.
+  Le conducteur accepte ou non, et annonce une heure de départ <b>imprécise</b>. Tout ce qui suit est <b>rejoué depuis les vraies simulations</b>
+  (EV2Gym + FlexPark, prix néerlandais réels) : un agent appris (PPO) face à des règles simples.</p>
+  <div class="tiles" id="tiles"></div>
+</header>
+
+<div id="noData" class="panel missing" hidden>
+  <h2>Données absentes</h2>
+  <p>Générer <span class="mono">web/data/results.js</span> depuis le dossier du projet :</p>
+  <pre>python scripts/export_web.py --model results/models/&lt;ppo&gt; --model-horizon results/models/&lt;ppo_h&gt;</pre>
+</div>
+
+<div id="app">
+<!-- ===================== commande ===================== -->
+<div class="panel ctrl" role="group" aria-label="Lecture de la simulation">
+  <div><div class="clock" id="clock">05:00</div><div class="date" id="dateLbl"></div></div>
+  <div class="liveJ" id="liveJ" aria-live="polite"></div>
+  <div class="btns">
+    <button id="bReset" title="Début de la journée">⏮</button>
+    <button id="bBack" title="Pas précédent">◀</button>
+    <button id="bPlay" class="primary">▶ Lire</button>
+    <button id="bStep" title="Pas suivant">▶|</button>
+  </div>
+  <label class="scrub"><span class="note mono" id="stepLbl">pas 0</span><input id="scrub" type="range" min="0" value="0" aria-label="Pas de temps"></label>
+  <label class="ctl">Vitesse <select id="speed"><option value="500">lente</option><option value="180" selected>normale</option><option value="60">rapide</option></select></label>
+  <label class="ctl">Politique <select id="polA"></select></label>
+  <label class="ctl">Comparée à <select id="polB"></select></label>
+  <div class="ctl">Offre de contrat <div class="seg" id="offer"><button data-v="none" class="on">Personne</button><button data-v="all">Tout le monde</button></div></div>
+  <div class="ctl">Erreur sur le départ annoncé <div class="seg" id="noise"></div></div>
+  <label class="ctl">Journée <select id="day"></select></label>
+</div>
+
+<!-- ===================== parking + courbes ===================== -->
+<div class="main" style="margin-top:18px">
+  <div class="col">
+    <section class="panel" style="display:flex;flex-direction:column;gap:10px">
+      <div class="row"><h2>Le parking <span class="note" id="parkPol"></span></h2>
+        <span class="note">barre = énergie, trait = garantie E*, cliquer une voiture pour la suivre</span></div>
+      <div class="stalls" id="stalls"></div>
+    </section>
+    <section class="panel">
+      <div class="row"><h2>Le bilan en direct</h2><span class="note" id="liveNote"></span></div>
+      <div class="tw"><table class="live" id="live"></table></div>
+      <p class="note" style="margin-top:6px">Somme depuis 5 h, pas après pas : chaque recharge ajoute du paiement et coûte du réseau et de l'usure ;
+      un départ sans l'énergie garantie fait tomber la pénalité (ligne rouge qui clignote).</p>
+    </section>
+    <section class="panel">
+      <div class="row"><h2>Le transformateur</h2><span class="badge" id="ovTag">dans la limite</span></div>
+      <div class="gauge" id="gauge"></div>
+      <div class="gl"><span id="gMin"></span><span>0</span><span id="gMax"></span></div>
+      <div class="kv" id="kvNow"></div>
+    </section>
+    <section class="panel card" id="card"></section>
+    <section class="panel"><h2 style="margin-bottom:8px">Journal</h2><div class="log" id="log"></div></section>
+  </div>
+  <div class="col">
+    <section class="panel"><h3>Prix de l'électricité ce jour-là (€/kWh)</h3><div class="legend" id="lgPrice"></div><svg class="chart" id="cPrice" viewBox="0 0 640 140"></svg></section>
+    <section class="panel"><h3>Puissance du parking (kW)</h3><div class="legend" id="lgPow"></div><svg class="chart" id="cPow" viewBox="0 0 640 170"></svg>
+      <p class="note">&lt; 0 : décharge vers le réseau (V2G), possible seulement sous contrat. La projection de sécurité garde la puissance entre les limites.</p></section>
+    <section class="panel"><h3>Énergie des batteries (kWh), <span id="socPol"></span></h3><div class="legend" id="lgSoc"></div><svg class="chart" id="cSoc" viewBox="0 0 640 170"></svg></section>
+    <section class="panel"><h3>Profit net cumulé J (€)</h3><div class="legend" id="lgCum"></div><svg class="chart" id="cCum" viewBox="0 0 640 150"></svg>
+      <p class="note">Une marche vers le bas = un véhicule parti sans son énergie garantie : pénalité λ = 1 €/kWh.</p></section>
+  </div>
+</div>
+
+<!-- ===================== même jour, toutes les politiques ===================== -->
+<section class="panel" style="margin-top:18px;display:flex;flex-direction:column;gap:8px">
+  <div class="row"><h2>Ce jour-là, toutes les politiques</h2><span class="note" id="sameDayNote"></span></div>
+  <div class="tw"><table id="cmp"></table></div>
+</section>
+
+<!-- ===================== résultats clés ===================== -->
+<section class="panel findings" style="margin-top:18px;display:flex;flex-direction:column;gap:6px">
+  <h2>Ce que montrent les résultats</h2>
+  <p class="note">Calculé ici même, à partir des simulations de cette page (offre et erreur de départ : réglages de la barre de commande),
+  en comparant les méthodes <b>journée par journée</b> sur les mêmes jours.</p>
+  <ul id="findings"></ul>
+</section>
+
+<!-- ===================== période ===================== -->
+<section class="panel" style="margin-top:18px;display:flex;flex-direction:column;gap:10px">
+  <div class="row"><h2>Le profit sur une période</h2>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+      <div class="seg" id="period"><button data-v="day">Jour</button><button data-v="week" class="on">Semaine</button><button data-v="month">Mois</button></div>
+      <select id="periodSel"></select>
+    </div>
+  </div>
+  <p class="note" id="periodNote"></p>
+  <div id="pPeriod" class="plot"></div>
+  <div class="tw"><table id="periodTable"></table></div>
+</section>
+
+<!-- ===================== perturbation et contrat ===================== -->
+<div class="grid2" style="margin-top:18px">
+  <section class="panel"><h2>Réponse à la perturbation</h2>
+    <p class="note">Profit moyen par jour selon l'erreur sur le départ annoncé (<span id="nDays"></span> jours, barres : ± erreur standard).
+    Une règle qui charge tard est surprise quand le conducteur part plus tôt qu'annoncé.</p>
+    <div id="pNoise" class="plot"></div></section>
+  <section class="panel"><h2>Le contrat rapporte-t-il ?</h2>
+    <p class="note">Gain = J(offre à tous) − J(offre à personne), jour par jour sur la première semaine, selon le rabais δ.</p>
+    <div id="pContract" class="plot"></div><p class="note" id="contractNote"></p></section>
+</div>
+
+<!-- ===================== apprentissage et vérifications ===================== -->
+<div class="grid2" style="margin-top:18px">
+  <section class="panel" id="learnBox"><h2>L'apprentissage de l'agent</h2>
+    <p class="note">Profit par épisode pendant l'entraînement (moyenne glissante sur 50 épisodes tirés au hasard) : PPO et PPO-horizon.</p>
+    <div id="pLearn" class="plot"></div></section>
+  <section class="panel"><h2>Comment nous avons vérifié les chiffres</h2>
+    <div class="tw"><table id="checks"></table></div>
+    <h3 style="margin-top:12px">Recoupement avec un second script</h3>
+    <p class="note">Même jour, même politique : J calculé par <span class="mono">evaluate.py</span> et par l'export de cette page.</p>
+    <div class="tw"><table id="cross"></table></div>
+    <p class="note" style="margin-top:8px">Et 72 tests automatiques (<span class="mono">pytest tests/</span>) : contrats, acceptation, projection sur 500 actions aléatoires, récompense = somme des termes.</p>
+    <pre id="repro"></pre>
+  </section>
+</div>
+
+<!-- ===================== modèle ===================== -->
+<section class="panel" style="margin-top:18px;display:flex;flex-direction:column;gap:8px">
+  <h2>Le modèle en bref</h2>
+  <p><b>Profit net d'une journée</b> : J = Σ<sub>t</sub> [ π(1−δv)·e <span class="note">paiement</span> − c<sub>t</sub>e⁺ <span class="note">achat</span>
+  + c<sub>t</sub>e⁻ <span class="note">revente V2G</span> − κ|e| <span class="note">usure</span> − λU<sub>t</sub> <span class="note">garantie non tenue</span> ],
+  avec π = <span id="pi"></span> €/kWh, κ = <span id="kappa"></span> €/kWh, λ = <span id="lambda"></span> €/kWh, ρ = <span id="rho"></span>.</p>
+  <p class="note"><b>MPC</b> (commande optimale) : à chaque pas de 15 min, résout un programme linéaire sur les 12 h suivantes
+  (prix day-ahead, batteries, transformateur, garanties au départ <i>annoncé</i> avec 30 min de marge) et applique la première décision.
+  <b>Oracle</b> : le même programme, mais connaissant les vrais départs et les véhicules à venir ; c'est le plafond (offre à personne seulement).
+  <b>PPO-horizon</b> : PPO avec 12 h de prix et l'urgence de chaque véhicule dans son observation (110 nombres).</p>
+  <p class="note"><b>PPO</b> voit 53 nombres (heure, prix, et par borne : présence, énergie due, temps avant le départ <i>annoncé</i>, V2G permis) et règle la puissance de chaque borne ;
+  il a été entraîné avec une erreur de 30 min et δ = 15 %. <b>AFAP</b> et <b>ALAP</b> sont les heuristiques d'EV2Gym (charger dès l'arrivée, ou au dernier moment d'après le départ annoncé),
+  <b>PriceAware</b> charge aux prix bas et fait du V2G aux prix hauts. Pour comparer à armes égales, l'offre de contrat est imposée (personne / tout le monde) à toutes les méthodes.</p>
+  <p class="note" id="foot"></p>
+</section>
+</div>
+</div>
+<div class="tip" id="tip" hidden></div>
+
+<script>
+"use strict";
+(() => {
+const D = window.FLEXPARK;
+if (!D) { document.getElementById("noData").hidden = false; document.getElementById("app").hidden = true; return; }
+const M = D.meta, T = M.T, NP = M.n_ports, $ = id => document.getElementById(id);
+const NAMES = { MPC: "MPC (commande optimale)", Oracle: "Oracle (avenir connu)", "PPO-horizon": "PPO-horizon (appris)",
+  PPO: "PPO (appris)", PriceAware: "PriceAware", AFAP: "AFAP (EV2Gym)", ALAP: "ALAP (EV2Gym)" };
+const ORDER = ["MPC", "Oracle", "PPO-horizon", "PPO", "PriceAware", "AFAP", "ALAP"].filter(p => (M.policies || []).includes(p));
+const DOW = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const pcol = p => `var(--c-${p.toLowerCase()})`;
+const fx = (x, d = 1) => (x == null ? "–" : (Math.abs(x) < 0.5 * 10 ** -d ? 0 : x).toFixed(d).replace(".", ",").replace("-", "−"));
+const eur = x => fx(x, 2) + " €";
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
+const se = a => a.length < 2 ? 0 : Math.sqrt(a.reduce((s, x) => s + (x - mean(a)) ** 2, 0) / (a.length - 1) / a.length);
+const minutes = t => M.start_hour * 60 + t * M.timescale_min;
+const fmtT = t => { const m = minutes(t) % 1440; return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); };
+const dayDate = (d, t = 0) => { const x = new Date(D.days[d].date + "T00:00:00"); x.setMinutes(minutes(t)); return x; };
+const fmtDate = x => `${DOW[(x.getDay() + 6) % 7]} ${x.getDate()}/${String(x.getMonth() + 1).padStart(2, "0")}/${x.getFullYear()}`;
+const key = (p, offer, noise, disc = M.discount) => `${p}|${offer}|${offer === "none" ? "-" : disc.toFixed(2)}|${noise}`;
+const has = (p, offer, noise, disc) => !!D.summary[key(p, offer, noise, disc)];
+const pols = (offer = S.offer) => ORDER.filter(p => has(p, offer, S.noise));
+
+// ---------- état ----------
+const S = { A: ORDER.includes("MPC") ? "MPC" : ORDER[0], B: "PriceAware", offer: "none", noise: 30, day: 0, cur: 0, sel: null, period: "week", pIdx: 0 };
+let timer = null, lastIds = [];
+const tr = p => D.traces[`${key(p, S.offer, S.noise)}|${S.day}`];
+const occupant = (t, i, trace) => trace.vehicles.find(v => v.port === i && v.arr <= t && t <= v.dep) || null;
+
+// ---------- contrôles ----------
+ORDER.forEach(p => { $("polA").add(new Option(NAMES[p], p)); $("polB").add(new Option(NAMES[p], p)); });
+$("polA").value = S.A; $("polB").value = S.B;
+for (let d = 0; d < M.anim_days; d++) $("day").add(new Option(fmtDate(dayDate(d)), d));
+$("noise").innerHTML = M.noises.map(n => `<button data-v="${n}" class="${n === S.noise ? "on" : ""}">${n} min</button>`).join("");
+$("scrub").max = T - 1;
+const segBind = (id, fn) => $(id).querySelectorAll("button").forEach(b => b.onclick = () => {
+  $(id).querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); fn(b.dataset.v); });
+segBind("offer", v => { S.offer = v; S.sel = null; refresh(); });
+segBind("noise", v => { S.noise = +v; S.sel = null; refresh(); });
+segBind("period", v => { S.period = v; S.pIdx = 0; renderPeriod(); });
+// méthodes disponibles pour l'offre choisie (l'oracle n'existe qu'avec l'offre à personne)
+function syncPolicies() {
+  for (const id of ["polA", "polB"]) for (const o of $(id).options) {
+    o.disabled = !has(o.value, S.offer, S.noise);
+    o.textContent = NAMES[o.value] + (o.disabled ? " (offre à personne seulement)" : "");
+  }
+  const ok = pols();
+  if (!ok.includes(S.A)) S.A = ok.includes("MPC") ? "MPC" : ok[0];
+  if (!ok.includes(S.B)) S.B = ok.includes("PriceAware") ? "PriceAware" : ok[0];
+  $("polA").value = S.A; $("polB").value = S.B;
+}
+$("polA").onchange = () => { S.A = $("polA").value; S.sel = null; refresh(); };
+$("polB").onchange = () => { S.B = $("polB").value; refresh(); };
+$("day").onchange = () => { stop(); S.day = +$("day").value; S.cur = 0; S.sel = null; refresh(); };
+$("periodSel").onchange = () => { S.pIdx = +$("periodSel").value; renderPeriod(); };
+
+// ---------- lecture ----------
+function tick() { if (S.cur >= T - 1) { stop(); return; } S.cur++; renderFrame(); }
+function play() { if (S.cur >= T - 1) S.cur = 0; $("bPlay").textContent = "⏸ Pause"; timer = setInterval(tick, +$("speed").value); }
+function stop() { clearInterval(timer); timer = null; $("bPlay").textContent = "▶ Lire"; }
+$("bPlay").onclick = () => timer ? stop() : play();
+$("bStep").onclick = () => { stop(); tick(); };
+$("bBack").onclick = () => { stop(); S.cur = Math.max(0, S.cur - 1); renderFrame(); };
+$("bReset").onclick = () => { stop(); S.cur = 0; renderFrame(); };
+$("scrub").oninput = e => { stop(); S.cur = +e.target.value; renderFrame(); };
+$("speed").onchange = () => { if (timer) { stop(); play(); } };
+
+// ---------- parking ----------
+const carSvg = c => `<svg width="30" height="16" viewBox="0 0 30 16" aria-hidden="true"><path d="M3 11 L5 5 Q6 3 9 3 L20 3 Q23 3 25 6 L28 9 L28 12 L3 12 Z" fill="${c}"/><circle cx="9" cy="12.5" r="2.6" fill="var(--ink)"/><circle cx="22" cy="12.5" r="2.6" fill="var(--ink)"/></svg>`;
+function renderStalls() {
+  const A = tr(S.A), t = S.cur, box = $("stalls");
+  if (box.children.length !== NP) { box.innerHTML = ""; for (let i = 0; i < NP; i++) { const d = document.createElement("div"); d.className = "stall"; d.onclick = () => { const v = occupant(S.cur, i, tr(S.A)); if (v) { S.sel = v.id; renderFrame(); } }; box.appendChild(d); } lastIds = []; }
+  for (let i = 0; i < NP; i++) {
+    const d = box.children[i], v = occupant(t, i, A);
+    if (!v) { d.className = "stall"; d.innerHTML = `<div class="hd"><span>Borne ${i + 1}</span><span>libre</span></div><div class="empty">—</div>`; lastIds[i] = null; continue; }
+    const e = A.E[i][t], p = A.P[i][t] ?? 0;
+    const cls = p > 0.05 ? "ch" : p < -0.05 ? "dis" : "idle", arrow = p > 0.05 ? "▲" : p < -0.05 ? "▼" : "■";
+    const col = p > 0.05 ? "var(--charge)" : p < -0.05 ? "var(--dis)" : "var(--muted)";
+    const isNew = lastIds[i] !== v.id; lastIds[i] = v.id;
+    const flex = v.contract === "c", estar = v.e_guaranteed ?? (v.e_arr + v.e_req);
+    let leave = "";
+    if (t === v.dep) leave = v.missing_kwh > 0.05 ? `<span class="leave bad">part · manque ${fx(v.missing_kwh)} kWh</span>` : `<span class="leave ok">part · garantie tenue</span>`;
+    const early = v.dep < v.decl, late = v.dep > v.decl;
+    d.className = "stall occ" + (S.sel === v.id ? " sel" : "");
+    d.innerHTML = `<div class="hd"><span>Borne ${i + 1}</span><span>VE ${v.id}</span></div>
+      <div class="car${isNew ? " arrive" : ""}">${carSvg(col)}<span class="pw ${cls}">${arrow} ${fx(Math.abs(p))} kW</span></div>
+      <div class="batt" title="${fx(e)} kWh sur ${fx(v.cap, 0)}"><i style="width:${100 * e / v.cap}%"></i><b style="left:calc(${100 * estar / v.cap}% - 1px)"></b></div>
+      <div class="mono" style="font-size:12px">${fx(e)} / ${fx(estar)} kWh</div>
+      <div><span class="badge ${flex ? "flex" : ""}">${flex ? "flexible · V2G" : (v.offered ? "a refusé" : "standard")}</span></div>
+      <div class="dep">annonce ${fmtT(v.decl)}${t >= v.dep ? `<br>réel ${fmtT(v.dep)}${early ? " (plus tôt)" : late ? " (plus tard)" : ""}` : ""}</div>${leave}`;
+  }
+  $("parkPol").textContent = "· " + NAMES[S.A];
+}
+
+// ---------- transformateur ----------
+function renderGauge() {
+  const A = tr(S.A), B = tr(S.B), t = S.cur, lim = M.tr_limit_kw, L = lim * 1.15, X = v => 50 + 50 * v / L, pw = A.power[t];
+  const net = Math.min(X(0), X(pw)), w = Math.abs(X(pw) - X(0));
+  $("gauge").innerHTML = `<div class="seg2" style="left:${net}%;width:${w}%;background:${pw >= 0 ? "var(--charge)" : "var(--dis)"};opacity:.85"></div>
+    <div class="zero" style="left:50%"></div><div class="lim" style="left:${X(lim)}%"></div><div class="lim" style="left:${X(-lim)}%"></div>`;
+  $("gMin").textContent = `−${fx(L, 0)} kW`; $("gMax").textContent = `+${fx(L, 0)} kW`;
+  const over = Math.abs(pw) > lim + 1e-3;
+  $("ovTag").textContent = over ? "surcharge" : `${fx(Math.abs(pw) / lim * 100, 0)} % de la limite`;
+  $("ovTag").style.color = over ? "var(--over)" : "";
+  const n = A.vehicles.filter(v => v.arr <= t && t <= v.dep).length;
+  const kv = [["Prix d'achat", fx(D.days[S.day].price[t], 3) + " €/kWh"], ["Puissance " + S.A, fx(pw) + " kW"], ["Limite", "±" + fx(lim, 0) + " kW"],
+    ["VE branchés", `${n} / ${NP}`], ["J cumulé " + S.A, eur(A.cumJ[t])], ["J cumulé " + S.B, eur(B.cumJ[t])]];
+  $("kvNow").innerHTML = kv.map(([k, v]) => `<div><span>${k}</span><strong>${v}</strong></div>`).join("");
+}
+
+// ---------- fiche du véhicule suivi ----------
+function renderCard() {
+  const A = tr(S.A), v = A.vehicles.find(x => x.id === S.sel);
+  if (!v) { $("card").innerHTML = `<h2>Un véhicule</h2><p class="note" style="margin-top:6px">Cliquez une voiture du parking pour suivre son énergie, son contrat et son bilan. Sa courbe sera mise en évidence.</p>`; return; }
+  const done = S.cur >= v.dep, row = (k, x) => `<dt>${k}</dt><dd>${x}</dd>`;
+  const contract = v.offered ? `proposé, p(accepter) = ${fx(v.p_accept, 2)} → ${v.accepted ? "<b>accepté</b> : flexible" : "refusé : standard"}` : "pas proposé : standard";
+  $("card").innerHTML = `<div class="row"><h2>VE ${v.id} · borne ${v.port + 1}</h2><button id="unsel">ne plus suivre</button></div>
+    <dl>${row("Arrivée", `${fmtT(v.arr)} avec ${fx(v.e_arr)} kWh (batterie ${fx(v.cap, 0)} kWh)`)}${row("Demande", fx(v.e_req) + " kWh")}
+    ${row("Contrat", contract)}${row("Garantie E*", fx(v.e_guaranteed ?? v.e_arr + v.e_req) + " kWh")}
+    ${row("Départ annoncé", fmtT(v.decl))}${row("Départ réel", done ? fmtT(v.dep) + (v.dep < v.decl ? " (plus tôt qu'annoncé)" : v.dep > v.decl ? " (plus tard)" : "") : "inconnu de l'opérateur")}
+    ${done ? row("Énergie au départ", `${fx(v.e_departure)} kWh, manque ${fx(v.missing_kwh)} kWh`) +
+      row("Chargé / V2G", `${fx(v.charged_kwh)} / ${fx(v.v2g_kwh)} kWh`) +
+      row("Bilan", `paiement ${eur(v.payment)}, réseau ${eur(v.grid)}, usure ${eur(-v.wear)}, pénalité ${eur(-v.penalty)}`) +
+      row("Profit du VE", `<b>${eur(v.profit)}</b>${v.discount > 0 ? ` (rabais payé ${eur(v.discount)})` : ""}`) : row("Bilan", "après son départ")}</dl>`;
+  $("unsel").onclick = () => { S.sel = null; renderFrame(); };
+}
+
+// ---------- journal ----------
+function renderLog() {
+  const A = tr(S.A), t = S.cur, ev = [];
+  for (const v of A.vehicles) {
+    if (v.arr <= t) ev.push({ t: v.arr, o: 0, cls: "", txt: `${fmtT(v.arr)}  VE ${v.id} arrive borne ${v.port + 1} : ${fx(v.e_arr)} kWh, demande ${fx(v.e_req)} kWh, annonce un départ à ${fmtT(v.decl)}` });
+    if (v.arr <= t && v.offered) ev.push({ t: v.arr, o: 1, cls: "c", txt: `${fmtT(v.arr)}  VE ${v.id} : contrat proposé (p = ${fx(v.p_accept, 2)}) → ${v.accepted ? "accepté" : "refusé"}` });
+    if (v.dep <= t) ev.push({ t: v.dep, o: 2, cls: v.missing_kwh > 0.05 ? "w" : "g", txt: `${fmtT(v.dep)}  VE ${v.id} part${v.dep < v.decl ? " (plus tôt qu'annoncé)" : ""} : ${fx(v.e_departure)} / ${fx(v.e_guaranteed)} kWh${v.missing_kwh > 0.05 ? `, manque ${fx(v.missing_kwh)} kWh` : ""}, profit ${eur(v.profit)}` });
+  }
+  ev.sort((a, b) => a.t - b.t || a.o - b.o);
+  $("log").innerHTML = ev.length ? ev.slice(-40).map(x => `<div class="${x.cls}">${x.txt}</div>`).join("") : `<div class="note">Les arrivées, contrats et départs s'afficheront ici.</div>`;
+  $("log").scrollTop = 1e6;
+}
+
+// ---------- courbes animées (SVG) ----------
+const W = 640, ML = 46, MB = 18;
+function nice(a, b, n = 4) { const st = 10 ** Math.floor(Math.log10(Math.max(1e-9, (b - a) / n))); const m = [1, 2, 2.5, 5, 10].find(x => (b - a) / (x * st) <= n) * st; const o = []; for (let v = Math.ceil(a / m) * m; v <= b + 1e-9; v += m) o.push(+v.toFixed(6)); return o; }
+const charts = {};
+function chart(id, series, opts) {
+  const H = opts.H, svg = $(id);
+  let lo = Infinity, hi = -Infinity;
+  for (const s of series) for (const v of s.v) if (v != null) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  if (opts.lo != null) lo = Math.min(lo, opts.lo); if (opts.hi != null) hi = Math.max(hi, opts.hi);
+  if (hi - lo < 1e-6) { hi += 1; lo -= 1; } const pad = (hi - lo) * 0.06; lo -= pad; hi += pad;
+  const X = t => ML + t / (T - 1) * (W - ML - 8), Y = v => H - MB - (v - lo) / (hi - lo) * (H - MB - 8);
+  let s = "";
+  for (const v of nice(lo, hi)) s += `<line x1="${ML}" x2="${W - 8}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${ML - 5}" y="${Y(v) + 3}" text-anchor="end">${fx(v, opts.dec ?? 0)}</text>`;
+  for (let k = 0; k < T; k += 16) s += `<text x="${X(k)}" y="${H - MB + 13}" text-anchor="middle">${fmtT(k).slice(0, 2)}h</text>`;
+  if (lo < 0 && hi > 0) s += `<line x1="${ML}" x2="${W - 8}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--muted)"/>`;
+  for (const se of series) {
+    let d = "", pen = false; const upto = se.full ? T : S.cur + 1;
+    for (let t = 0; t < upto && t < se.v.length; t++) { const v = se.v[t]; if (v == null) { pen = false; continue; } d += (pen ? "L" : "M") + X(t).toFixed(1) + " " + Y(v).toFixed(1) + " "; pen = true; }
+    s += `<path d="${d}" fill="none" stroke="${se.c}" stroke-width="${se.w || 1.8}" ${se.dash ? `stroke-dasharray="${se.dash}"` : ""} opacity="${se.op ?? 1}"/>`;
+  }
+  s += `<line x1="${X(S.cur)}" x2="${X(S.cur)}" y1="6" y2="${H - MB}" stroke="var(--ink)" opacity=".5"/>`;
+  svg.innerHTML = s;
+  charts[id] = { X, series, opts };
+}
+// survol et clic : lire les valeurs, déplacer le curseur
+function bindChart(id) {
+  const svg = $(id), tip = $("tip");
+  const stepAt = e => { const r = svg.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width * W; return clamp(Math.round((x - ML) / (W - ML - 8) * (T - 1)), 0, T - 1); };
+  svg.addEventListener("pointermove", e => {
+    const c = charts[id]; if (!c) return; const t = stepAt(e);
+    const rows = c.series.filter(s => s.name && s.v[t] != null).map(s => `<div><span class="sw" style="background:${s.c}"></span>${s.name} : ${fx(s.v[t], c.opts.dec ?? 1)} ${c.opts.unit}</div>`);
+    tip.innerHTML = `<b>${fmtT(t)}</b>${rows.join("")}`; tip.hidden = false;
+    tip.style.left = Math.min(innerWidth - 220, e.clientX + 14) + "px"; tip.style.top = (e.clientY + 14) + "px";
+  });
+  svg.addEventListener("pointerleave", () => tip.hidden = true);
+  svg.addEventListener("pointerdown", e => { stop(); S.cur = stepAt(e); renderFrame(); });
+}
+["cPrice", "cPow", "cSoc", "cCum"].forEach(bindChart);
+
+function renderCharts() {
+  const A = tr(S.A), B = tr(S.B), day = D.days[S.day], same = S.A === S.B;
+  chart("cPrice", [{ v: day.price, c: "var(--muted)", full: true, name: "prix d'achat", w: 2 }], { H: 140, dec: 2, unit: "€/kWh" });
+  $("lgPrice").innerHTML = `<span><i style="background:var(--muted)"></i>prix d'achat = prix de revente (V2G)</span>`;
+  const lim = M.tr_limit_kw;
+  chart("cPow", [
+    { v: Array(T).fill(lim), c: "var(--over)", full: true, dash: "4 3", w: 1.2 }, { v: Array(T).fill(-lim), c: "var(--over)", full: true, dash: "4 3", w: 1.2 },
+    { v: B.power, c: pcol(S.B), full: true, op: .25, w: 1.5 }, { v: B.power, c: pcol(S.B), dash: same ? "5 3" : null, name: NAMES[S.B] },
+    { v: A.power, c: pcol(S.A), full: true, op: .25, w: 1.5 }, { v: A.power, c: pcol(S.A), w: 2.2, name: NAMES[S.A] },
+  ], { H: 170, lo: -lim, hi: lim, unit: "kW" });
+  $("lgPow").innerHTML = `<span><i style="background:${pcol(S.A)}"></i>${NAMES[S.A]}</span><span><i style="background:${pcol(S.B)}"></i>${NAMES[S.B]}</span><span><i style="background:var(--over)"></i>limite ±${lim} kW</span>`;
+  const soc = [];
+  for (const v of A.vehicles) {
+    const sel = v.id === S.sel, e = A.E[v.port].map((x, t) => (t >= v.arr && t <= v.dep) ? x : null);
+    soc.push({ v: e, c: sel ? "var(--accent)" : "var(--charge)", w: sel ? 3 : 1.3, op: S.sel == null || sel ? 0.9 : 0.3, name: sel ? `VE ${v.id}` : null });
+    if (sel) soc.push({ v: e.map((x, t) => x == null ? null : (v.e_guaranteed ?? v.e_arr + v.e_req)), c: "var(--ink)", dash: "3 3", w: 1.2, full: true, name: `garantie E* VE ${v.id}` });
+  }
+  chart("cSoc", soc, { H: 170, lo: 0, unit: "kWh" });
+  $("socPol").textContent = NAMES[S.A];
+  $("lgSoc").innerHTML = `<span><i style="background:var(--charge)"></i>une ligne par véhicule</span><span><i style="background:var(--accent)"></i>véhicule suivi</span><span><i style="background:var(--ink);opacity:.6"></i>sa garantie E*</span>`;
+  chart("cCum", [{ v: B.cumJ, c: pcol(S.B), dash: same ? "5 3" : null, name: NAMES[S.B] }, { v: A.cumJ, c: pcol(S.A), w: 2.2, name: NAMES[S.A] }], { H: 150, dec: 0, unit: "€" });
+  $("lgCum").innerHTML = `<span><i style="background:${pcol(S.A)}"></i>${NAMES[S.A]} : ${eur(A.cumJ[S.cur])}</span><span><i style="background:${pcol(S.B)}"></i>${NAMES[S.B]} : ${eur(B.cumJ[S.cur])}</span>`;
+}
+
+let lastLive = null;
+function renderLive() {
+  const A = tr(S.A), B = tr(S.B), t = S.cur;
+  if (!A.cum) { $("live").innerHTML = "<tr><td>Ré-exporter les données pour le bilan détaillé.</td></tr>"; return; }
+  const at = (X, k) => k === "J" ? X.cumJ[t] : X.cum[k][t];
+  const prev = (X, k) => t === 0 ? 0 : (k === "J" ? X.cumJ[t - 1] : X.cum[k][t - 1]);
+  const rows = [["payment", "(a) paiement", 1], ["grid", "(c)−(b) réseau", 1],
+    ["wear", "(d) usure", -1], ["penalty", "(e) pénalité", -1], ["J", "J net", 1]];
+  const cell = (X, k, sign, who) => {
+    const v = sign * at(X, k), d = sign * (at(X, k) - prev(X, k));
+    const cls = k === "penalty" && Math.abs(d) > 1e-9 && lastLive === t - 1 ? "flash" : (k === "J" && d > 1e-9 && lastLive === t - 1 ? "flashg" : "");
+    return `<td class="${cls}">${eur(v)}${Math.abs(d) > 5e-3 ? `<br><span class="note">${d > 0 ? "+" : ""}${fx(d, 2)} ce pas</span>` : ""}</td>`;
+  };
+  $("live").innerHTML = `<tr><th>à ${fmtT(t)}</th><th><span class="sw" style="background:${pcol(S.A)}"></span>${NAMES[S.A]}</th>` +
+    `<th><span class="sw" style="background:${pcol(S.B)}"></span>${NAMES[S.B]}</th><th>écart</th></tr>` +
+    rows.map(([k, label, sign]) => `<tr class="${k === "J" ? "tot" : ""}"><td>${label}</td>${cell(A, k, sign)}${cell(B, k, sign)}` +
+      `<td class="${k === "J" ? (at(A, "J") >= at(B, "J") ? "ok" : "ko") : ""}">${(sign * (at(A, k) - at(B, k)) > 0 ? "+" : "")}${eur(sign * (at(A, k) - at(B, k)))}</td></tr>`).join("");
+  $("liveNote").textContent = "depuis 5 h";
+  const dJ = at(A, "J") - at(B, "J");
+  $("liveJ").innerHTML = `<small>Profit net cumulé J</small><b style="color:${pcol(S.A)}">${eur(at(A, "J"))}</b>` +
+    `<small>${S.B} : ${eur(at(B, "J"))} · écart <span class="${dJ >= 0 ? "ok" : "ko"}">${dJ >= 0 ? "+" : ""}${eur(dJ)}</span></small>`;
+  lastLive = t;
+}
+
+function renderFrame() {
+  S.cur = clamp(S.cur, 0, T - 1);
+  $("clock").textContent = fmtT(S.cur); $("dateLbl").textContent = fmtDate(dayDate(S.day, S.cur));
+  $("scrub").value = S.cur; $("stepLbl").textContent = `pas ${S.cur}/${T - 1}`;
+  renderStalls(); renderGauge(); renderLive(); renderCard(); renderLog(); renderCharts();
+}
+
+// ---------- même jour, toutes les politiques ----------
+function renderSameDay() {
+  const rows = pols().map(p => ({ p, s: D.summary[key(p, S.offer, S.noise)][S.day] }));
+  const best = Math.max(...rows.map(r => r.s.J));
+  $("cmp").innerHTML = `<tr><th>Politique</th><th>Profit net J</th><th>paiement (a)</th><th>réseau (c)−(b)</th><th>usure (d)</th><th>pénalité (e)</th><th>rabais payés</th><th>V2G (kWh)</th><th>manque (kWh)</th><th>contrats</th></tr>` +
+    rows.map(({ p, s }) => `<tr class="${p === S.A ? "cur" : ""}"><td><span class="sw" style="background:${pcol(p)}"></span>${NAMES[p]}</td><td class="${s.J === best ? "ok" : ""}">${eur(s.J)}</td><td>${eur(s.payment)}</td><td>${eur(s.grid)}</td><td>${eur(-s.wear)}</td><td>${eur(-s.penalty)}</td><td>${eur(s.discount_paid)}</td><td>${fx(s.v2g_kwh)}</td><td>${fx(s.missing_kwh)}</td><td>${s.accepted} / ${s.n_evs}</td></tr>`).join("");
+  $("sameDayNote").textContent = `${fmtDate(dayDate(S.day))} · offre ${S.offer === "none" ? "à personne" : "à tous"} · erreur ${S.noise} min`;
+}
+
+// ---------- période : jour, semaine, mois ----------
+const pl = (extra = {}) => ({
+  margin: { l: 56, r: 16, t: 10, b: 44 }, paper_bgcolor: css("--panel"), plot_bgcolor: css("--panel"),
+  font: { family: css("--f-body"), size: 12, color: css("--muted") }, hoverlabel: { bgcolor: css("--panel"), font: { color: css("--ink") } },
+  legend: { orientation: "h", y: 1.12, x: 0, font: { color: css("--ink") } },
+  xaxis: { gridcolor: css("--line"), linecolor: css("--line"), zeroline: false, ...extra.xaxis },
+  yaxis: { gridcolor: css("--line"), linecolor: css("--line"), zerolinecolor: css("--muted"), ...extra.yaxis }, ...extra.layout });
+const CFG = { displayModeBar: false, responsive: true };
+const rgb = p => css(`--c-${p.toLowerCase()}`);
+
+function renderPeriod() {
+  const nW = Math.max(1, Math.floor(M.days / 7)), sel = $("periodSel");
+  const opts = S.period === "day" ? Array.from({ length: M.days }, (_, d) => [d, fmtDate(dayDate(d))])
+    : S.period === "week" ? Array.from({ length: nW }, (_, w) => [w, `semaine ${w + 1} (${fmtDate(dayDate(7 * w)).split(" ").slice(1).join(" ")} → ${fmtDate(dayDate(Math.min(7 * w + 6, M.days - 1))).split(" ").slice(1).join(" ")})`])
+    : [[0, `${M.days} jours (${D.days[0].date} → ${D.days[M.days - 1].date})`]];
+  sel.innerHTML = opts.map(([v, l]) => `<option value="${v}">${l}</option>`).join(""); sel.value = S.pIdx;
+  const range = (S.period === "day" ? [S.pIdx] : S.period === "week" ? [...Array(7).keys()].map(k => 7 * S.pIdx + k) : [...Array(M.days).keys()]).filter(d => d < M.days);
+  const sum = (p, f) => range.reduce((s, d) => s + D.summary[key(p, S.offer, S.noise)][d][f], 0);
+  const P = pols();
+  if (S.period === "day") {
+    Plotly.react("pPeriod", [{ type: "bar", x: P.map(p => NAMES[p]), y: P.map(p => sum(p, "J")), marker: { color: P.map(rgb) },
+      text: P.map(p => eur(sum(p, "J"))), textposition: "outside", cliponaxis: false, hovertemplate: "%{x} : %{y:.2f} €<extra></extra>" }],
+      pl({ yaxis: { title: { text: "profit net J (€)" } }, layout: { showlegend: false } }), CFG);
+  } else {
+    const short = d => { const x = dayDate(d); return `${DOW[(x.getDay() + 6) % 7].slice(0, 3)} ${x.getDate()}/${String(x.getMonth() + 1).padStart(2, "0")}`; };
+    const x = range.map(short), traces = P.map(p => {
+      let c = 0; const y = range.map(d => (c += D.summary[key(p, S.offer, S.noise)][d].J));
+      return { x, y, name: NAMES[p], mode: "lines+markers", line: { color: rgb(p), width: 2 }, marker: { size: 6, color: rgb(p) }, hovertemplate: "%{y:.2f} € cumulés<extra>" + NAMES[p] + "</extra>" };
+    });
+    Plotly.react("pPeriod", traces, pl({ yaxis: { title: { text: "profit net cumulé (€)" } }, xaxis: { type: "category", tickangle: range.length > 10 ? -45 : 0 }, layout: { hovermode: "x unified" } }), CFG);
+  }
+  const best = Math.max(...P.map(p => sum(p, "J")));
+  $("periodTable").innerHTML = `<tr><th>Politique</th><th>Profit net J</th><th>par jour</th><th>pénalités</th><th>rabais payés</th><th>V2G (kWh)</th><th>contrats acceptés / VE</th></tr>` +
+    P.map(p => `<tr><td><span class="sw" style="background:${pcol(p)}"></span>${NAMES[p]}</td><td class="${sum(p, "J") === best ? "ok" : ""}">${eur(sum(p, "J"))}</td><td>${eur(sum(p, "J") / range.length)}</td><td>${eur(-sum(p, "penalty"))}</td><td>${eur(sum(p, "discount_paid"))}</td><td>${fx(sum(p, "v2g_kwh"))}</td><td>${sum(p, "accepted")} / ${sum(p, "n_evs")}</td></tr>`).join("");
+  $("periodNote").textContent = `${range.length} jour${range.length > 1 ? "s" : ""} consécutif${range.length > 1 ? "s" : ""} réel${range.length > 1 ? "s" : ""}, offre ${S.offer === "none" ? "à personne" : "à tous"}, erreur sur le départ ${S.noise} min (réglages de la barre de commande).`;
+}
+
+// ---------- perturbation ----------
+function renderNoise() {
+  $("nDays").textContent = M.days;
+  const traces = pols().map(p => {
+    const ys = M.noises.map(n => D.summary[key(p, S.offer, n)].map(d => d.J));
+    return { x: M.noises, y: ys.map(mean), error_y: { type: "data", array: ys.map(se), color: rgb(p), thickness: 1.2, width: 4 }, name: NAMES[p],
+      mode: "lines+markers", line: { color: rgb(p), width: 2 }, marker: { size: 8, color: rgb(p) }, hovertemplate: "%{y:.2f} € / jour<extra>" + NAMES[p] + "</extra>" };
+  });
+  Plotly.react("pNoise", traces, pl({ xaxis: { title: { text: "écart-type de l'erreur sur le départ annoncé (min)" }, tickvals: M.noises },
+    yaxis: { title: { text: "profit net moyen (€ / jour)" } }, layout: { hovermode: "closest" } }), CFG);
+}
+
+// ---------- contrat ----------
+function renderContract() {
+  const n = M.anim_days, traces = ORDER.filter(p => has(p, "all", S.noise) && has(p, "none", S.noise)).map(p => {
+    const none = D.summary[key(p, "none", S.noise)].slice(0, n).map(d => d.J);
+    const g = M.discounts.map(dc => D.summary[key(p, "all", S.noise, dc)].slice(0, n).map((d, i) => d.J - none[i]));
+    return { x: M.discounts.map(d => Math.round(d * 100)), y: g.map(mean), error_y: { type: "data", array: g.map(se), color: rgb(p), thickness: 1.2, width: 4 },
+      name: NAMES[p], mode: "lines+markers", line: { color: rgb(p), width: 2 }, marker: { size: 8, color: rgb(p) }, hovertemplate: "%{y:+.2f} € / jour<extra>" + NAMES[p] + "</extra>" };
+  });
+  Plotly.react("pContract", traces, pl({ xaxis: { title: { text: "rabais δ (%)" }, tickvals: M.discounts.map(d => Math.round(d * 100)) },
+    yaxis: { title: { text: "gain du contrat (€ / jour)" }, zeroline: true, zerolinewidth: 1.5 }, layout: { hovermode: "closest" } }), CFG);
+  const best = Math.max(...traces.flatMap(t => t.y));
+  $("contractNote").innerHTML = best > 0 ? `Le contrat rapporte au mieux <b>${eur(best)}</b> par jour (erreur ${S.noise} min).`
+    : `Avec ces paramètres, <b>le contrat fait perdre de l'argent</b> : chaque kWh retiré en V2G est remboursé au conducteur ~${fx(M.base_price * (1 - M.discount), 2)} € mais revendu au réseau au prix de marché (~0,10–0,20 €). La flexibilité ne vaut son prix qu'avec un V2G mieux rémunéré ou un réseau plus contraint.`;
+}
+
+// ---------- tuiles, apprentissage, vérifications ----------
+const days = (p, o, n, disc) => D.summary[key(p, o, n, disc)] || [];
+const paired = (a, b) => a.slice(0, Math.min(a.length, b.length)).map((x, i) => x - b[i]);
+function flexValue(p, n) {           // gain du contrat + rabais payé = valeur de la flexibilité exploitée
+  const none = days(p, "none", n), all = days(p, "all", n), k = Math.min(none.length, all.length);
+  const v = all.slice(0, k).map((d, i) => d.J - none[i].J + d.discount_paid);
+  const acc = mean(all.slice(0, k).map(d => d.accepted)), disc = mean(all.slice(0, k).map(d => d.discount_paid));
+  return { v, acc, disc, gain: all.slice(0, k).map((d, i) => d.J - none[i].J) };
+}
+function renderTiles() {
+  const n = M.trained_on.noise, mJ = (p, o = "none") => mean(days(p, o, n).map(d => d.J));
+  const tiles = [];
+  if (has("MPC", "none", n)) tiles.push([eur(mJ("MPC")), "MPC (commande optimale), profit net moyen par jour"]);
+  if (has("MPC", "none", n) && has("Oracle", "none", n)) tiles.push([fx(100 * mJ("MPC") / mJ("Oracle"), 1) + " %", "de l'optimum (oracle) atteint par le MPC"]);
+  const best = ["PPO-horizon", "PPO"].find(p => has(p, "none", n));
+  if (best) tiles.push([eur(mJ(best)), `${NAMES[best]}, profit net moyen par jour`]);
+  if (has("MPC", "all", n)) { const f = flexValue("MPC", n); tiles.push([(mean(f.v) >= 0 ? "+" : "") + fx(mean(f.v) / f.acc, 2) + " €", `valeur de la flexibilité par conducteur (rabais : ${fx(f.disc / f.acc, 2)} €)`]); }
+  tiles.push(["0 kW", `de surcharge sur ${D.checks.episodes} journées simulées`]);
+  $("tiles").innerHTML = tiles.map(([b, s]) => `<div class="tile"><b>${b}</b><span>${s}</span></div>`).join("");
+}
+function renderFindings() {
+  const n = S.noise, o = S.offer, J = (p, oo = o) => days(p, oo, n).map(d => d.J), li = [];
+  const cmp = (a, b) => { const d = paired(J(a), J(b)); return { m: mean(d), e: se(d), w: Math.round(100 * d.filter(x => x > 0).length / d.length) }; };
+  if (has("MPC", o, n) && has("PriceAware", o, n)) { const c = cmp("MPC", "PriceAware");
+    li.push(`<b>Le MPC bat la meilleure règle simple</b> : ${c.m >= 0 ? "+" : ""}${eur(c.m)} ± ${fx(c.e, 2)} par jour face à PriceAware, meilleur ${c.w} % des jours.`); }
+  if (has("Oracle", o, n) && has("MPC", o, n)) { const c = cmp("Oracle", "MPC");
+    li.push(`<b>Le MPC frôle l'optimum</b> : il atteint ${fx(100 * mean(J("MPC")) / mean(J("Oracle")), 1)} % de l'oracle ; connaître tout l'avenir ne rapporterait que ${eur(c.m)} de plus par jour.`); }
+  if (has("PPO-horizon", o, n) && has("PPO", o, n)) { const c = cmp("PPO-horizon", "PPO");
+    li.push(`<b>L'horizon de prix aide PPO</b> : ${c.m >= 0 ? "+" : ""}${eur(c.m)} ± ${fx(c.e, 2)} par jour, mais PPO-horizon reste à ${fx(100 * mean(J("PPO-horizon")) / mean(J(has("Oracle", o, n) ? "Oracle" : "MPC")), 1)} % ${has("Oracle", o, n) ? "de l'oracle" : "du MPC"} : il tient moins bien les garanties.`); }
+  if (has("MPC", "all", n)) { const f = flexValue("MPC", n);
+    li.push(`<b>Le contrat ne rapporte pas</b> : exploitée au mieux (MPC), la flexibilité vaut ${fx(mean(f.v), 2)} € par jour, soit ${fx(mean(f.v) / f.acc, 2)} € par conducteur qui accepte, alors que le rabais de ${Math.round(M.discount * 100)} % lui coûte ${fx(f.disc / f.acc, 2)} €. Gain du contrat : ${eur(mean(f.gain))} par jour.`);
+    if (has("PriceAware", "all", n)) { const g = flexValue("PriceAware", n);
+      li.push(`<b>Le V2G « au jugé » détruit de la valeur</b> : PriceAware décharge ${fx(mean(days("PriceAware", "all", n).map(d => d.v2g_kwh)), 0)} kWh par jour et sa flexibilité vaut ${eur(mean(g.v))} par jour ; le MPC n'en décharge que ${fx(mean(days("MPC", "all", n).map(d => d.v2g_kwh)), 1)} kWh.`); }
+    if (mean(f.v) > 0) li.push(`À acceptation égale, le contrat deviendrait rentable vers un rabais de ${fx(100 * M.discount * mean(f.v) / f.disc, 1)} % (estimation grossière).`); }
+  $("findings").innerHTML = li.length ? li.map(x => `<li>${x}</li>`).join("") : "<li>Ré-exporter les données avec le MPC et l'oracle pour cette analyse.</li>";
+}
+function renderLearn() {
+  const curves = [["PPO", D.learning], ["PPO-horizon", D.learning_h]].filter(([, L]) => L);
+  if (!curves.length) { $("learnBox").hidden = true; return; }
+  Plotly.react("pLearn", curves.map(([p, L]) => ({ x: L.steps, y: L.J_mean50, name: NAMES[p], line: { color: rgb(p), width: 2 },
+      hovertemplate: "pas %{x:,}<br>J = %{y:.2f} €<extra>" + NAMES[p] + "</extra>" })),
+    pl({ xaxis: { title: { text: "pas d'entraînement (1 épisode = 112 pas)" } }, yaxis: { title: { text: "J par épisode (€)" } } }), CFG);
+}
+function renderChecks() {
+  const C = D.checks;
+  const rows = [["Surcharge max. du transformateur", fx(C.max_overload_kw, 3) + " kW", C.max_overload_kw === 0],
+    ["Énergie V2G sans contrat", fx(C.v2g_without_contract_kwh, 3) + " kWh", C.v2g_without_contract_kwh === 0],
+    ["|r<sub>t</sub> − somme de ses termes| max.", C.max_reward_gap.toExponential(1) + " €", C.max_reward_gap < 1e-6],
+    ["|Σ bilans des VE − J| max.", C.max_ev_sum_gap.toExponential(1) + " €", C.max_ev_sum_gap < 1e-6],
+    ["Mêmes conducteurs pour toutes les politiques", C.same_drivers_all_policies ? "oui" : "non", C.same_drivers_all_policies],
+    ["Journées simulées", String(C.episodes), true]];
+  $("checks").innerHTML = "<tr><th>Contrôle sur toutes les simulations</th><th>Valeur</th><th></th></tr>" +
+    rows.map(([n, v, ok]) => `<tr><td>${n}</td><td>${v}</td><td class="${ok ? "ok" : "ko"}">${ok ? "✓" : "✗"}</td></tr>`).join("");
+  const X = C.cross_check_evaluate_py || [];
+  $("cross").innerHTML = "<tr><th>Politique</th><th>Jour</th><th>evaluate.py</th><th>cette page</th><th></th></tr>" +
+    X.map(r => `<tr><td>${NAMES[r.policy]}</td><td>${fmtDate(dayDate(r.day)).split(" ").slice(0, 2).join(" ")}</td><td>${eur(r.evaluate_py)}</td><td>${eur(r.export)}</td><td class="${Math.abs(r.evaluate_py - r.export) < 1e-6 ? "ok" : "ko"}">${Math.abs(r.evaluate_py - r.export) < 1e-6 ? "✓" : "✗"}</td></tr>`).join("");
+  $("repro").textContent = `conda activate flexpark\npython -m pytest tests/ -q\npython scripts/train.py --config configs/${M.config} --timesteps 700000\npython scripts/train_horizon.py --config configs/${M.config} --timesteps 700000\npython scripts/export_web.py --model results/models/${M.model}` + (M.model_horizon ? ` \\\n    --model-horizon results/models/${M.model_horizon}` : "");
+  $("pi").textContent = fx(M.base_price, 2); $("kappa").textContent = fx(M.battery_wear, 2); $("lambda").textContent = fx(M.penalty, 1); $("rho").textContent = Math.round(M.guarantee * 100) + " %";
+  $("foot").textContent = `Données : ${M.config}, modèle ${M.model}, exportées le ${M.generated.replace("T", " à ")}. Simulateur EV2Gym (Orfanoudakis et al., 2025), données ElaadNL, prix day-ahead néerlandais.`;
+}
+
+function refresh() { syncPolicies(); renderFrame(); renderSameDay(); renderFindings(); renderPeriod(); renderNoise(); renderContract(); }
+renderTiles(); renderLearn(); renderChecks();
+S.cur = 40; refresh();
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { refresh(); renderLearn(); });
+})();
+</script>
+</body>
+</html>

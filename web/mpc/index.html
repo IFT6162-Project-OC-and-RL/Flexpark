@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Replay FlexPark's MPC controller and inspect charging, grid capacity, and operating profit.">
+  <meta name="color-scheme" content="dark">
+  <title>FlexPark · MPC Lab</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="traces.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell bar-inner">
+      <a class="brand" href="#simulator"><span class="mark" aria-hidden="true">ϟ</span> FlexPark <span class="brand-divider"></span><span class="brand-product">MPC Lab</span></a>
+      <nav aria-label="Sections"><a href="#simulator">Simulation</a><a href="#method">How MPC works</a></nav>
+    </div>
+  </header>
+  <main class="shell" id="simulator">
+    <div class="intro">
+      <div>
+        <p class="eyebrow">FLEXPARK CONTROLLER</p>
+        <h1>Charging control room<span>.</span></h1>
+        <p class="subtitle">Follow an EV2Gym episode and see how model predictive control schedules charging and vehicle-to-grid power.</p>
+      </div>
+      <form id="episode-form" class="episode-select" novalidate>
+        <label class="scenario">Scenario<select id="scenario" aria-describedby="scenario-note"></select></label>
+        <label class="scenario">Seed<input id="seed" inputmode="numeric" value="0" autocomplete="off" aria-describedby="seed-status"></label>
+        <button class="load-seed" type="submit">Load run</button>
+        <p id="seed-status" role="status"></p>
+      </form>
+    </div>
+    <section class="transport panel" aria-label="Replay controls">
+      <div class="controls">
+        <button id="reset" class="square" aria-label="Restart from first step" title="Restart">↺</button>
+        <button id="prev" class="square" aria-label="Previous step" title="Previous step">‹</button>
+        <button id="play" class="play">▶ <span>Play</span></button>
+        <button id="next" class="square" aria-label="Next step" title="Next step">›</button>
+      </div>
+      <div class="scrubber">
+        <div class="scrub-label"><time id="clock">05:00</time><span id="step"></span></div>
+        <input id="timeline" type="range" min="0" value="0" aria-label="Episode step">
+      </div>
+      <label class="speed"><span>Speed</span><select id="speed" aria-label="Playback speed"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
+    </section>
+    <div class="scenario-meta">
+      <p class="scenario-note" id="scenario-note"></p>
+      <button type="button" class="featured-run" id="featured-run" hidden></button>
+    </div>
+
+    <div class="dashboard">
+      <section class="panel parking" aria-labelledby="parking-heading">
+        <div class="section-head"><div><h2 id="parking-heading">Grid &amp; charging bays</h2><p>Power and battery state for the selected interval.</p></div><span class="count" id="occupancy"></span></div>
+        <div id="network"></div>
+        <div class="legend"><span><i class="charging-key"></i>Charging</span><span><i class="export-key"></i>Exporting</span><span><i class="idle-key"></i>Idle</span><span><i class="target-key"></i>Guaranteed energy</span></div>
+        <div id="vehicle-detail" class="detail" aria-live="off"></div>
+      </section>
+
+      <aside class="sidebar" aria-label="Episode metrics">
+        <section class="panel objective">
+          <div class="section-head"><div><h2>Net profit</h2><p>Proposal objective · cumulative</p></div><span class="metric-symbol" aria-hidden="true">J</span></div>
+          <strong class="profit mono" id="profit"></strong>
+          <dl class="ledger">
+            <div><dt>Driver payments</dt><dd id="payment"></dd></div>
+            <div><dt>Grid sales − purchases</dt><dd id="grid"></dd></div>
+            <div><dt>Battery wear</dt><dd id="wear"></dd></div>
+            <div><dt>Shortfall penalty</dt><dd id="penalty"></dd></div>
+          </dl>
+          <div class="objective-foot"><span id="missing"></span><span id="exported"></span></div>
+        </section>
+        <section class="panel events">
+          <div class="section-head"><div><h2>Event log</h2><p>Arrivals, contracts, and departures</p></div></div>
+          <ol id="events"></ol>
+        </section>
+      </aside>
+
+      <section class="panel chart-panel" aria-labelledby="chart-heading">
+        <div class="section-head"><div><h2 id="chart-heading">Price &amp; dispatch</h2><p>Select a time on either plot to inspect that interval.</p></div><div class="chart-values" id="chart-values"></div></div>
+        <div class="chart-label"><span><i class="idle-key"></i>Buy tariff</span><span id="sell-legend"><i class="export-key"></i>Sell tariff</span><span>€/kWh</span></div>
+        <canvas id="price-chart" aria-label="Day-ahead tariff by interval" role="img"></canvas>
+        <div class="chart-label"><span><i class="charging-key"></i>Net transformer power</span><span><i class="target-key"></i>Limits</span><span>kW</span></div>
+        <canvas id="power-chart" aria-label="Observed transformer power and limits by interval" role="img"></canvas>
+        <div class="chart-times" id="chart-times"></div>
+      </section>
+    </div>
+
+    <section id="method" class="method" aria-labelledby="method-heading">
+      <p class="eyebrow">THE IMPLEMENTATION</p>
+      <h2 id="method-heading">How MPC works</h2>
+      <div class="loop">
+        <article><span>MEASURE</span><h3>Read the parking lot</h3><p>Read each connected EV’s battery energy, declared departure, and contract. Use day-ahead prices and transformer capacity to plan through the last predicted departure.</p></article>
+        <article><span>OPTIMIZE</span><h3>Pick charge and discharge</h3><p>Choose power at each future step. The energy balance links those decisions to battery limits and guaranteed energy. EV, charger, transformer, and contract limits bound the schedule.</p></article>
+        <article><span>REPEAT</span><h3>Apply the first command</h3><p>EV2Gym applies the action, updates batteries, and processes arrivals and departures. MPC reads the new state and solves again 15 minutes later.</p></article>
+      </div>
+      <div class="method-bottom">
+        <div class="panel explanation"><h3>What the controller maximizes</h3><p class="formula">J = driver payments + grid sales − grid purchases − battery wear − λ × unmet kWh</p><p>Battery energy advances by charging energy minus discharged energy. The solver uses constant efficiency for each direction. EV2Gym applies its battery model, including charging taper and capacity rounding.</p></div>
+        <div class="panel explanation"><h3>When a car can export</h3><p>On arrival, MPC compares two single-car plans. It offers the flexible contract when the estimated profit gain exceeds the requested-energy discount. EV2Gym samples the driver’s response. The first command is feasible under the default contract, and later commands can discharge once consent is confirmed.</p></div>
+      </div>
+    </section>
+  </main>
+  <footer class="shell footer"><span>FlexPark · EV2Gym episode replay</span><span>Controller implementation <code>flexpark/baselines/mpc.py</code></span></footer>
+</body>
+</html>

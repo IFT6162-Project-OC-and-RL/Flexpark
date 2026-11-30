@@ -1,203 +1,248 @@
-"""Receding-horizon dispatch with probabilistic departure shortfalls."""
+"""Receding-horizon baseline for the FlexPark offer-and-power action."""
 
-from dataclasses import dataclass
+from collections import defaultdict
+from math import ceil, sqrt
 
 import numpy as np
-from scipy.optimize import linprog
+from scipy.optimize import Bounds, LinearConstraint, milp
 from scipy.sparse import coo_matrix
-from scipy.special import ndtr
-
+from flexpark.baselines.contract_mpc import ContractMPC as ContractMPC, departure_weights as departure_weights
 from flexpark.envir.drivers import acceptance_probability
+from flexpark.envir.safety import _MARGIN
 
 
-@dataclass(frozen=True)
-class Session:
-    port: int
-    ev: object
-    station: object
-    departure_weights: np.ndarray
+class MPC:
+    """Plan through connected EVs' predicted departures using day-ahead prices."""
 
+    name = "MPC"
 
-def departure_weights(center, spread, remaining):
-    """Discrete normal approximation conditioned on the car still being present."""
-    if spread == 0:
-        weights = np.zeros(remaining)
-        weights[int(np.clip(round(center), 0, remaining - 1))] = 1
-        return weights
-    # The final step also settles vehicles still connected at episode end.
-    edges = (np.arange(remaining) - 0.5 - center) / spread
-    survival = ndtr(-edges)
-    if survival[0] < 1e-12:
-        return departure_weights(0, 0, remaining)
-    weights = (survival - np.r_[survival[1:], 0]) / survival[0]
-    return weights
-
-
-def _efficiency(profile):
-    # EV2Gym accepts a scalar or a table of efficiencies by pilot current.
-    return float(np.median(list(profile.values()))) / 100 if isinstance(profile, dict) else float(profile)
-
-
-class ContractMPC:
-    """Optimize only connected cars, then replan after each simulator step."""
-
-    def __init__(self, offers="selective", exact_departures=False, buffer_steps=1):
-        if offers not in {"selective", "none", "all"} or buffer_steps < 0:
-            raise ValueError("Choose selective, none, or all offers and a nonnegative deadline buffer.")
-        self.offers = offers
-        self.exact_departures = exact_departures
-        self.buffer_steps = buffer_steps
-        self.name = f"MPC ({offers} offers, {'exact' if exact_departures else 'declared'} departures)"
-
-    def act(self, env):
+    def act(self, env) -> np.ndarray:
+        """Return [contract offers | normalized charger commands] for this step."""
+        action = np.zeros(env.action_space.shape, dtype=env.action_space.dtype)
+        ports = [
+            (i, ev, env.port_station(i))
+            for i, ev in enumerate(env.port_evs())
+            if ev is not None
+        ]
         sim = env.ev2gym
-        now = sim.current_step
-        remaining = env.simulation_length - now
-        action = np.zeros(2 * env.n_ports)
-        action[:env.n_ports] = -1
-        sessions = []
-        for port, ev in enumerate(env.port_evs()):
-            if ev is None:
-                continue
-            if self.exact_departures:
-                weights = departure_weights(ev.time_of_departure - now, 0, remaining)
-            else:
-                params = env.departure_params
-                center = ev.flex_declared_departure - now - params.bias_minutes / sim.timescale
-                weights = departure_weights(center - self.buffer_steps,
-                                            params.std_minutes / sim.timescale, remaining)
-            sessions.append(Session(port, ev, env.port_station(port), weights))
-        if not sessions:
+        t = sim.current_step
+        if not ports or t >= sim.simulation_length:
             return action
 
-        # The current dispatch must also work if every pending offer is declined.
-        contracts = [s.ev.flex_contract or env.default for s in sessions]
-        value, dispatch = self._plan(env, sessions, contracts)
-        for index, session in enumerate(sessions):
-            ev = session.ev
-            if ev.flex_contract is not None or self.offers == "none" or not sim.config["v2g_enabled"]:
+        # EV2Gym serves the EV on its departure step before unplugging it.
+        # A vehicle still connected after its declared departure gets one step.
+        stays = [
+            min(sim.simulation_length - t, max(1, departure - t + 1))
+            for departure in (
+                ev.time_of_departure if env.reveal_true_departure else ev.flex_declared_departure
+                for _, ev, _ in ports
+            )
+        ]
+        horizon = max(stays)
+        headroom = []
+        for tr in sim.transformers:
+            # Use measured load/PV now and EV2Gym's forecasts in future steps.
+            future = slice(t + 1, t + horizon)
+            fixed_power = np.r_[
+                tr.inflexible_load[t] + tr.solar_power[t],
+                tr.inflexible_load_forecast[future] + tr.pv_generation_forecast[future],
+            ]
+            upper = tr.get_power_limits(t, horizon)
+            upper[0] = tr.max_power[t]
+            lower = tr.min_power[t:t + horizon]
+            # Match the directional headroom and margin in FlexPark's safety layer.
+            headroom.append((
+                np.maximum(upper - fixed_power, 0) * (1 - _MARGIN),
+                np.maximum(fixed_power - lower, 0) * (1 - _MARGIN),
+            ))
+
+        # Pending drivers can reject an offer before this command is executed.
+        # Plan joint dispatch under c0 for pending drivers and honor confirmed
+        # contracts for everyone else. Apply just the first command per EV.
+        sessions = [
+            (ev, station, stay, ev.flex_contract or env.default)
+            for (_, ev, station), stay in zip(ports, stays)
+        ]
+        _, commands = _dispatch(env, sessions, headroom)
+        for (port, _, _), session, command in zip(ports, sessions, commands):
+            ev, station, stay, _ = session
+            action[env.n_ports + port] = command
+            if ev.flex_contract is not None:
                 continue
-            if self.offers == "all":
-                action[session.port] = 1
+            probability = acceptance_probability(
+                env.flexible, env.base_price, ev.flex_e_req, env.driver_params
+            )
+            if probability == 0:
                 continue
-            accepted = contracts.copy()
-            accepted[index] = env.flexible
-            accepted_value, _ = self._plan(env, sessions, accepted)
-            probability = acceptance_probability(env.flexible, env.base_price,
-                                                 ev.flex_e_req, env.driver_params)
-            if probability * (accepted_value - value) > 1e-6:
-                action[session.port] = 1
-        action[env.n_ports:] = dispatch
+
+            # Eq. (26) estimates the value of an offer from two single-EV
+            # plans under the same prices, headroom and safe first command.
+            # The rejection branch is c0, so it cancels from the expected gain.
+            default_profit, _ = _dispatch(env, [session], headroom, first_command=command)
+            flexible_profit, _ = _dispatch(
+                env, [(ev, station, stay, env.flexible)], headroom, first_command=command
+            )
+            discount = env.flexible.discount * env.base_price * ev.flex_e_req
+            if flexible_profit - default_profit > discount + 1e-8:
+                action[port] = 1
         return action
 
-    def _plan(self, env, sessions, contracts):
-        sim = env.ev2gym
-        now = sim.current_step
-        dt = env.dt_hours
-        objective, bounds = [], []
-        rows, columns, values, limits = [], [], [], []
-        balance_rows, balance_columns, balance_values, balances = [], [], [], []
-        charge_groups, discharge_groups = {}, {}
-        station_charge, station_discharge = {}, {}
-        first_actions = []
 
-        def variable(cost, lower=0, upper=None):
-            objective.append(cost)
-            bounds.append((lower, upper))
-            return len(objective) - 1
+def _efficiency(value, rated_current):
+    """Use a constant efficiency at the rated command for EV2Gym lookup tables."""
+    return value.get(round(rated_current), 1) / 100 if isinstance(value, dict) else value
 
-        def constraint(terms, upper):
-            for column, value in terms:
-                rows.append(len(limits))
-                columns.append(column)
-                values.append(value)
-            limits.append(upper)
 
-        horizon = 0
-        for session, contract in zip(sessions, contracts):
-            ev, cs = session.ev, session.station
-            # Put the far tail on the last modeled step to keep the LP small.
-            last = np.searchsorted(np.cumsum(session.departure_weights), 0.9999)
-            weights = session.departure_weights[:last + 1].copy()
-            weights[-1] += 1 - weights.sum()
-            survival = np.cumsum(weights[::-1])[::-1]
-            horizon = max(horizon, len(weights))
-            price = contract.price(env.base_price)
-            target = contract.guaranteed_energy(ev.battery_capacity_at_arrival, ev.flex_e_req)
-            charge_eff = _efficiency(ev.charge_efficiency)
-            discharge_eff = _efficiency(ev.discharge_efficiency)
-            port_charge = cs.get_max_power() * dt
-            port_discharge = abs(cs.get_min_power()) * dt
-            max_charge = min(port_charge, ev.max_ac_charge_power * dt) * charge_eff
-            max_discharge = min(port_discharge, abs(ev.max_discharge_power) * dt) * discharge_eff
-            initial = ev.current_capacity
-            floor = min(initial, ev.min_battery_capacity)
-            previous_energy = None
-            for offset, (risk, present) in enumerate(zip(weights, survival)):
-                time = now + offset
-                buy_price = -sim.charge_prices[cs.id, time]
-                sell_price = sim.discharge_prices[cs.id, time]
-                # If a tariff rewards instant cycling, keep this relaxation conservative.
-                sell_price = min(sell_price, buy_price + 2 * env.battery_wear - 1e-7)
-                charge = variable(present * (buy_price - price + env.battery_wear + 1e-6 * offset),
-                                  upper=max_charge)
-                # Pending drivers are evaluated as accepted for future steps only.
-                can_discharge = (sim.config["v2g_enabled"] and contract.v2g_allowed
-                                 and (offset > 0 or ev.flex_contract is not None))
-                discharge = variable(present * (price - sell_price + env.battery_wear),
-                                     upper=max_discharge if can_discharge else 0)
-                energy = variable(0, floor, ev.battery_capacity)
-                balance = [(energy, 1), (charge, -1), (discharge, 1)]
-                if previous_energy is not None:
-                    balance.append((previous_energy, -1))
-                rhs = initial if previous_energy is None else 0
-                for column, value in balance:
-                    balance_rows.append(len(balances))
-                    balance_columns.append(column)
-                    balance_values.append(value)
-                balances.append(rhs)
-                previous_energy = energy
-                if risk > 0:
-                    shortfall = variable(risk * env.penalty)
-                    constraint([(energy, -1), (shortfall, -1)], -target)
-                group = (cs.connected_transformer, offset)
-                charge_groups.setdefault(group, []).append((charge, 1))
-                discharge_groups.setdefault(group, []).append((discharge, 1))
-                if cs.n_ports > 1:
-                    station_charge.setdefault((cs.id, offset), []).append((charge, 1 / charge_eff))
-                    station_discharge.setdefault((cs.id, offset), []).append((discharge, 1 / discharge_eff))
-                if offset == 0:
-                    first_actions.append((session.port, charge, discharge,
-                                          port_charge * charge_eff, port_discharge * discharge_eff))
+def _dispatch(env, sessions, headroom, first_command=None):
+    """Return predicted profit and the first normalized command for each EV."""
+    sim = env.ev2gym
+    t = sim.current_step
+    cost, lower, upper, integrality = [], [], [], []
+    rows, cols, coefficients, row_lower, row_upper = [], [], [], [], []
+    station_power = defaultdict(lambda: ([], []))
+    transformer_power = defaultdict(lambda: ([], []))
+    first_powers = []
 
-        for tr in sim.transformers:
-            load, pv = tr.get_load_pv_forecast(now, horizon)
-            upper = tr.get_power_limits(now, horizon) - load - pv
-            upper[0] = tr.max_power[now] - load[0] - pv[0]
-            lower = tr.min_power[now:now + horizon] - load - pv
-            for offset in range(horizon):
-                group = (tr.id, offset)
-                if group in charge_groups:
-                    constraint(charge_groups[group], max(0, upper[offset]) * dt)
-                    constraint(discharge_groups[group], max(0, -lower[offset]) * dt)
-        for (station, offset), terms in station_charge.items():
-            cs = sim.charging_stations[station]
-            constraint(terms, cs.get_max_power() * dt)
-            constraint(station_discharge[station, offset], abs(cs.get_min_power()) * dt)
+    def variable(lo, hi, objective=0.0, binary=False):
+        index = len(cost)
+        lower.append(lo)
+        upper.append(hi)
+        cost.append(objective)
+        integrality.append(int(binary))
+        return index
 
-        matrix = coo_matrix((values, (rows, columns)), shape=(len(limits), len(objective))).tocsc()
-        equalities = coo_matrix((balance_values, (balance_rows, balance_columns)),
-                               shape=(len(balances), len(objective))).tocsc()
-        problem = dict(A_ub=matrix, b_ub=limits, A_eq=equalities, b_eq=balances, bounds=bounds)
-        result = linprog(objective, **problem, method="highs")
-        if not result.success:
-            result = linprog(objective, **problem, method="highs-ipm", options={"presolve": False})
-        if not result.success:
-            raise RuntimeError(f"MPC could not solve dispatch at step {now}: {result.message}")
-        dispatch = np.zeros(env.n_ports)
-        for port, charge, discharge, charge_scale, discharge_scale in first_actions:
-            if charge_scale > 0:
-                dispatch[port] += result.x[charge] / charge_scale
-            if discharge_scale > 0:
-                dispatch[port] -= result.x[discharge] / discharge_scale
-        return -result.fun, dispatch
+    def constraint(indices, values, lo=-np.inf, hi=np.inf):
+        rows.extend([len(row_lower)] * len(indices))
+        cols.extend(indices)
+        coefficients.extend(values)
+        row_lower.append(lo)
+        row_upper.append(hi)
+
+    for ev, station, stay, contract in sessions:
+        station_charge = station.get_max_power()
+        station_discharge = abs(station.get_min_power())
+        max_charge = min(station_charge, ev.max_ac_charge_power)
+        max_discharge = min(station_discharge, abs(ev.max_discharge_power))
+        if not contract.v2g_allowed or ev.current_capacity < ev.min_battery_capacity:
+            max_discharge = 0
+        # EV2Gym rounds normalized commands to five decimals. Round minimum
+        # active powers up to a command the charger can actually deliver.
+        min_charge = max(station.get_min_charge_power(), ev.min_ac_charge_power)
+        min_discharge = max(
+            station_discharge * abs(station.min_discharge_current / station.max_discharge_current)
+            if station_discharge else 0,
+            abs(ev.min_discharge_power),
+        )
+        if station_charge and min_charge:
+            min_charge = ceil(1e5 * min_charge / station_charge) * station_charge / 1e5
+        if station_discharge and min_discharge:
+            min_discharge = ceil(1e5 * min_discharge / station_discharge) * station_discharge / 1e5
+        if min_charge > max_charge:
+            max_charge = 0
+        if min_discharge > max_discharge:
+            max_discharge = 0
+
+        phase_ratio = sqrt(min(ev.ev_phases, station.phases) / station.phases)
+        # Convert nominal charger kW to battery kWh per step as in (10)-(16).
+        # The linear prediction approximates EV2Gym's taper and SoC rounding.
+        charge_gain = env.dt_hours * phase_ratio * _efficiency(
+            ev.charge_efficiency, max_charge * abs(station.max_charge_current) / station_charge
+            if station_charge else 0,
+        )
+        discharge_loss = env.dt_hours * phase_ratio * _efficiency(
+            ev.discharge_efficiency,
+            max_discharge * abs(station.max_discharge_current) / station_discharge
+            if station_discharge else 0,
+        )
+        driver_price = contract.price(env.base_price)
+        guaranteed = contract.guaranteed_energy(ev.battery_capacity_at_arrival, ev.flex_e_req)
+        # If the arrival is already below the operating minimum, allow
+        # charging from that measured state and keep discharge disabled.
+        min_energy = min(ev.min_battery_capacity, ev.current_capacity)
+        max_energy = max(ev.battery_capacity, ev.current_capacity)
+        previous_energy = variable(ev.current_capacity, ev.current_capacity)
+
+        for k in range(stay):
+            charge_cap, discharge_cap = max_charge, max_discharge
+            charge_floor = discharge_floor = 0.0
+            if k == 0 and first_command is not None:
+                charge_floor = charge_cap = max(first_command, 0) * station_charge
+                discharge_floor = discharge_cap = max(-first_command, 0) * station_discharge
+
+            # Minimize -J. Charge and discharge are both nonnegative magnitudes.
+            # EV2Gym's buying price is signed, and the reward settles both grid
+            # and driver payments on exchanged battery kWh.
+            charge_cost = env.battery_wear - driver_price - sim.charge_prices[station.id, t + k]
+            discharge_cost = env.battery_wear + driver_price - sim.discharge_prices[station.id, t + k]
+            charge = variable(charge_floor, charge_cap, charge_cost * charge_gain)
+            discharge = variable(discharge_floor, discharge_cap, discharge_cost * discharge_loss)
+            energy = variable(min_energy, max_energy)
+            constraint(
+                [energy, previous_energy, charge, discharge],
+                [1, -1, -charge_gain, discharge_loss], lo=0, hi=0,
+            )
+            previous_energy = energy
+
+            # Enforce mode exclusivity explicitly when cycling within a step
+            # could pay, or when a direction has a nonzero minimum power.
+            # Otherwise removing equal battery kWh in both directions strictly
+            # improves profit and frees headroom, so the LP already separates them.
+            modes = []
+            needs_both_modes = charge_cap > 0 and discharge_cap > 0 and (
+                min_charge > 0 or min_discharge > 0 or charge_cost + discharge_cost <= 0
+            )
+            for power, minimum, maximum in (
+                (charge, min_charge, charge_cap), (discharge, min_discharge, discharge_cap)
+            ):
+                if maximum > 0 and (minimum > 0 or needs_both_modes):
+                    mode = variable(0, 1, binary=True)
+                    constraint([power, mode], [1, -maximum], hi=0)
+                    if minimum > 0:
+                        constraint([power, mode], [1, -minimum], lo=0)
+                    modes.append(mode)
+            if len(modes) == 2:
+                constraint(modes, [1, 1], hi=1)
+
+            station_ch, station_dis = station_power[station.id, k]
+            station_ch.append(charge)
+            station_dis.append(discharge)
+            transformer_ch, transformer_dis = transformer_power[station.connected_transformer, k]
+            transformer_ch.append(charge)
+            transformer_dis.append(discharge)
+            if k == 0:
+                first_powers.append((charge, discharge, station_charge, station_discharge))
+
+        # Eq. (23)-(24). E_departure + s >= E*, with s priced at lambda per kWh.
+        shortfall = variable(0, np.inf, env.penalty)
+        constraint([energy, shortfall], [1, 1], lo=guaranteed)
+
+    # Directional budgets also work when multiple ports share a station.
+    # The transformer limits include the load, PV and known demand response.
+    stations = {station.id: station for _, station, _, _ in sessions}
+    for (station_id, _), (charging, discharging) in station_power.items():
+        station = stations[station_id]
+        # Leave room for per-port rounding when multiple EVs share a charger.
+        margin = 1 - _MARGIN if len(charging) > 1 else 1
+        constraint(charging, [1] * len(charging), hi=margin * station.get_max_power())
+        constraint(discharging, [1] * len(discharging), hi=margin * abs(station.get_min_power()))
+    for (transformer, k), (charging, discharging) in transformer_power.items():
+        charge_limit, discharge_limit = headroom[transformer]
+        constraint(charging, [1] * len(charging), hi=charge_limit[k])
+        constraint(discharging, [1] * len(discharging), hi=discharge_limit[k])
+
+    matrix = coo_matrix((coefficients, (rows, cols)), shape=(len(row_lower), len(cost))).tocsc()
+    result = milp(
+        cost,
+        integrality=integrality,
+        bounds=Bounds(lower, upper),
+        constraints=LinearConstraint(matrix, row_lower, row_upper),
+    )
+    if not result.success:
+        raise RuntimeError(f"MPC optimization failed at step {t}: {result.message}")
+
+    commands = []
+    for charge, discharge, station_charge, station_discharge in first_powers:
+        charge_fraction = result.x[charge] / station_charge if station_charge else 0.0
+        discharge_fraction = result.x[discharge] / station_discharge if station_discharge else 0.0
+        commands.append(float(np.clip(charge_fraction - discharge_fraction, -1, 1)))
+    return -result.fun, commands

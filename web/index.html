@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="title" content="FlexPark : un marché de la flexibilité pour la recharge des véhicules électriques - Jeribi, Rahmouni, Tcheneghon Motcheyo">
+  <meta name="description" content="Recharge bidirectionnelle (V2G) dans un parking public : contrats flexibles, départs incertains, commande prédictive (MPC) et apprentissage par renforcement (PPO).">
+  <meta name="keywords" content="V2G, véhicules électriques, recharge intelligente, flexibilité, MPC, apprentissage par renforcement, PPO, EV2Gym">
+  <meta name="author" content="Adam Jeribi, Abdelghafour Rahmouni, Herman Tcheneghon Motcheyo">
+  <meta name="robots" content="index, follow">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Université de Montréal">
+  <meta property="og:title" content="FlexPark : un marché de la flexibilité pour la recharge des véhicules électriques">
+  <meta property="og:description" content="Recharge bidirectionnelle (V2G) dans un parking public : contrats flexibles, départs incertains, MPC et PPO.">
+  <meta property="og:image" content="static/images/schema.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="FlexPark : un marché de la flexibilité pour la recharge des véhicules électriques">
+  <meta name="twitter:image" content="static/images/schema.jpg">
+  <meta name="citation_title" content="FlexPark : un marché de la flexibilité pour la recharge des véhicules électriques">
+  <meta name="citation_author" content="Jeribi, Adam">
+  <meta name="citation_author" content="Rahmouni, Abdelghafour">
+  <meta name="citation_author" content="Tcheneghon Motcheyo, Herman">
+  <meta name="citation_publication_date" content="2026">
+  <meta name="citation_pdf_url" content="static/pdfs/proposition.pdf">
+  <meta name="theme-color" content="#0b7f86">
+
+  <title>FlexPark, page du projet</title>
+  <link rel="icon" type="image/x-icon" href="static/images/favicon.ico">
+  <link rel="stylesheet" href="static/css/bulma.min.css">
+  <link rel="stylesheet" href="static/css/index.css">
+  <link rel="stylesheet" href="static/css/bulma-carousel.min.css">
+  <link rel="stylesheet" href="static/css/fontawesome.all.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script defer src="static/js/jquery.min.js"></script>
+  <script defer src="static/js/fontawesome.all.min.js"></script>
+  <script defer src="static/js/bulma-carousel.min.js"></script>
+  <script defer src="static/js/bulma-slider.min.js"></script>
+  <script defer src="static/js/index.js"></script>
+  <style>
+    .teaser img,.demo-shot img{width:100%;height:auto;border-radius:8px;border:1px solid #e2e8f0}
+    .results-carousel .item img{width:100%;height:auto}
+    .kfig{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:1.2rem 0}
+    .kfig div{border-top:3px solid #0b7f86;padding-top:6px;text-align:left}
+    .kfig div.o{border-color:#b8620f}
+    .kfig b{display:block;font-size:1.9rem;line-height:1.1;white-space:nowrap}
+    .kfig span{font-size:.9rem;color:#4a5568}
+    .eq{font-family:ui-monospace,Menlo,monospace;background:#f7fafc;border:1px solid #e2e8f0;border-radius:6px;padding:12px;overflow-x:auto;white-space:nowrap}
+    .button.is-flex-teal{background:#0b7f86;color:#fff;border-color:#0b7f86}
+    .table-wrap{overflow-x:auto}
+    .content table td,.content table th{white-space:nowrap}
+    .content table td:not(:first-child),.content table th:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}
+  </style>
+</head>
+<body>
+
+  <button class="scroll-to-top" onclick="scrollToTop()" title="Remonter en haut" aria-label="Remonter en haut">
+    <i class="fas fa-chevron-up"></i>
+  </button>
+
+  <main id="main-content">
+  <section class="hero">
+    <div class="hero-body">
+      <div class="container is-max-desktop">
+        <div class="columns is-centered">
+          <div class="column has-text-centered">
+            <h1 class="title is-1 publication-title">FlexPark : un marché de la flexibilité pour la recharge des véhicules électriques</h1>
+            <p class="is-size-4" style="margin:-.5rem 0 1rem;color:#4a5568">Que vaut la flexibilité d'un conducteur ?</p>
+            <div class="is-size-5 publication-authors">
+              <span class="author-block"><a>Adam Jeribi</a><sup>*</sup>,</span>
+              <span class="author-block"><a>Abdelghafour Rahmouni</a><sup>*</sup>,</span>
+              <span class="author-block"><a>Herman Tcheneghon Motcheyo</a><sup>*</sup></span>
+            </div>
+            <div class="is-size-5 publication-authors">
+              <span class="author-block">Université de Montréal<br>Projet de recherche, 2026</span>
+              <span class="eql-cntrb"><small><br><sup>*</sup>Contribution égale</small></span>
+            </div>
+
+            <div class="column has-text-centered">
+              <div class="publication-links">
+                <span class="link-block">
+                  <a href="demo.html" class="external-link button is-normal is-rounded is-dark">
+                    <span class="icon"><i class="fas fa-play"></i></span>
+                    <span>Démo PPO</span>
+                  </a>
+                </span>
+                <span class="link-block">
+                  <a href="mpc/index.html" class="external-link button is-normal is-rounded is-dark">
+                    <span class="icon"><i class="fas fa-bolt"></i></span>
+                    <span>MPC Lab · choix du seed</span>
+                  </a>
+                </span>
+                <span class="link-block" id="pdf-link">
+                  <a href="static/pdfs/proposition.pdf" target="_blank" class="external-link button is-normal is-rounded is-dark">
+                    <span class="icon"><i class="fas fa-file-pdf"></i></span><span>Proposition (PDF)</span>
+                  </a>
+                </span>
+                <!-- À AJOUTER : lien vers le dépôt GitHub
+                <span class="link-block">
+                  <a href="https://github.com/UTILISATEUR/flexpark" target="_blank" class="external-link button is-normal is-rounded is-dark">
+                    <span class="icon"><i class="fab fa-github"></i></span><span>Code</span>
+                  </a>
+                </span>
+                -->
+                <span class="link-block">
+                  <a href="#resultats" class="external-link button is-normal is-rounded is-dark">
+                    <span class="icon"><i class="fas fa-chart-bar"></i></span>
+                    <span>Résultats</span>
+                  </a>
+                </span>
+                <span class="link-block">
+                  <a href="#BibTeX" class="external-link button is-normal is-rounded is-dark">
+                    <span class="icon"><i class="fas fa-quote-right"></i></span>
+                    <span>BibTeX</span>
+                  </a>
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+<!-- Teaser -->
+<section class="hero teaser">
+  <div class="container is-max-desktop">
+    <div class="hero-body">
+      <img src="static/images/schema.jpg" alt="Le réseau alimente un transformateur de 40 kW qui dessert dix bornes bidirectionnelles ; deux véhicules sous contrat flexible renvoient de l'énergie au réseau">
+      <h2 class="subtitle has-text-centered">
+        Un parking de 10 bornes bidirectionnelles derrière un transformateur de 40 kW. À l'arrivée, l'opérateur peut proposer un
+        <b>contrat flexible</b> : un rabais de 15 % contre le droit de décharger la batterie (V2G) et une garantie réduite à 80 % de l'énergie demandée.
+      </h2>
+    </div>
+  </div>
+</section>
+
+<!-- Résumé -->
+<section class="section hero is-light">
+  <div class="container is-max-desktop">
+    <div class="columns is-centered has-text-centered">
+      <div class="column is-four-fifths">
+        <h2 class="title is-3">Résumé</h2>
+        <div class="content has-text-justified">
+          <p>
+            Les parkings publics équipés de bornes bidirectionnelles peuvent acheter l'électricité quand elle est bon marché et la revendre
+            quand elle est chère. Encore faut-il que les conducteurs acceptent de céder cette flexibilité, et qu'on puisse l'exploiter malgré
+            des heures de départ mal annoncées et un transformateur limité. Nous modélisons un parking de 10 bornes alimenté par un
+            transformateur de 40 kW, sur 28 journées réelles (simulateur EV2Gym, sessions de recharge ElaadNL, prix day-ahead néerlandais
+            de mars 2023). Nous comparons une commande prédictive (MPC), un oracle qui connaît l'avenir, deux agents appris par
+            renforcement (PPO et PPO-horizon) et trois règles simples (AFAP, ALAP, PriceAware).
+          </p>
+          <p>
+            Le MPC atteint <b>99,6 % de l'optimum</b> et reste robuste aux erreurs sur l'heure de départ. En revanche, aux paramètres
+            étudiés, <b>le contrat flexible fait perdre de l'argent</b> : le rabais coûte environ 0,95 € par conducteur qui accepte,
+            alors que la flexibilité qu'il achète ne rapporte presque rien.
+          </p>
+        </div>
+        <div class="kfig">
+          <div><b>33,30 €</b><span>profit net moyen par jour du MPC</span></div>
+          <div><b>99,6 %</b><span>de l'optimum (oracle) atteint par le MPC</span></div>
+          <div class="o"><b>−3,82 €</b><span>par jour : effet du contrat à 15 % de rabais</span></div>
+          <div><b>0 kW</b><span>de surcharge sur 1 344 journées simulées</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Motivation -->
+<section class="section">
+  <div class="container is-max-desktop content">
+    <h2 class="title is-3">Pourquoi remodéliser EV2Gym ?</h2>
+    <p>Avant d'installer des bornes, il faut une étude de faisabilité qui évalue les bénéfices pour chaque partie au contrat.
+    Le simulateur EV2Gym [2] répond à ce besoin et montre que l'apprentissage par renforcement est prometteur pour la recharge intelligente.</p>
+    <p>Mais dans EV2Gym, le comportement des conducteurs, tiré des données réelles ElaadNL [1], est <b>exogène</b> : les conducteurs ne réagissent
+    à aucune décision de l'opérateur, les départs sont soit inconnus, soit parfaitement connus de l'agent, et le consentement au V2G est acquis d'office.
+    Or la flexibilité appartient au conducteur : l'opérateur doit l'<i>acheter</i>, et elle ne vaut son prix que pour certains conducteurs.
+    Les contraintes y sont en outre des pénalités réglées à la main, et l'usure de la batterie est absente de la récompense.</p>
+    <p>Ce modèle ne peut donc pas répondre à la question économique centrale : <b>à qui offrir un rabais en échange de sa flexibilité ?</b>
+    FlexPark place le conducteur au centre : l'opérateur lui propose un contrat, que le conducteur accepte ou non.</p>
+  </div>
+</section>
+
+<!-- Carrousel des résultats -->
+<section class="hero is-small" id="resultats">
+  <div class="hero-body">
+    <div class="container">
+      <h2 class="title is-3 has-text-centered">Résultats</h2>
+      <div id="results-carousel" class="carousel results-carousel">
+        <div class="item">
+          <img src="static/images/res_profit.png" alt="Profit net moyen par jour pour chaque méthode" loading="lazy"/>
+          <h2 class="subtitle has-text-centered">
+            Le MPC fait mieux que la meilleure règle simple (PriceAware) de +1,67 € par jour, 24 jours sur 28.
+            Connaître tout l'avenir (oracle) ne rapporterait que 0,12 € de plus par jour.
+          </h2>
+        </div>
+        <div class="item">
+          <img src="static/images/res_noise.png" alt="Profit selon l'erreur sur l'heure de départ annoncée" loading="lazy"/>
+          <h2 class="subtitle has-text-centered">
+            ALAP, qui charge au dernier moment, s'effondre quand les conducteurs partent plus tôt qu'annoncé (27,57 € → 3,27 € par jour).
+            Le MPC, avec 30 min de marge, ne perd qu'environ 1 € par jour à 60 min d'erreur.
+          </h2>
+        </div>
+        <div class="item">
+          <img src="static/images/res_contract.png" alt="Gain du contrat flexible selon le rabais" loading="lazy"/>
+          <h2 class="subtitle has-text-centered">
+            Le contrat fait perdre de l'argent à tous les rabais testés : chaque kWh repris en V2G a été payé environ 0,34 € par le conducteur,
+            mais il se revend au prix de marché (0,10 à 0,20 €).
+          </h2>
+        </div>
+        <div class="item">
+          <img src="static/images/res_learning.png" alt="Courbes d'apprentissage de PPO et PPO-horizon" loading="lazy"/>
+          <h2 class="subtitle has-text-centered">
+            Avec 12 h de prix et l'urgence de chaque véhicule dans son observation, PPO-horizon gagne 2,90 € par jour de plus que PPO (21 jours sur 28).
+          </h2>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Démo -->
+<section class="hero is-small is-light">
+  <div class="hero-body">
+    <div class="container is-max-desktop">
+      <h2 class="title is-3">Démo interactive</h2>
+      <div class="content">
+        <p>Rejouez les vraies simulations : véhicules qui arrivent et repartent, contrats acceptés ou refusés, jauge du transformateur et
+        bilan pas à pas. Choisissez une journée, l'offre de contrat et l'erreur sur le départ, puis comparez deux méthodes en direct.</p>
+      </div>
+      <a class="demo-shot" href="demo.html"><img src="static/images/teaser_demo.jpg" alt="Capture de la démo interactive : parking, prix et puissance"></a>
+      <div class="has-text-centered" style="margin-top:1rem">
+        <a href="demo.html" class="button is-medium is-rounded is-flex-teal">
+          <span class="icon"><i class="fas fa-play"></i></span><span>Ouvrir la démo</span>
+        </a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Méthode -->
+<section class="section">
+  <div class="container is-max-desktop content">
+    <h2 class="title is-3">Méthode</h2>
+    <p>Simulation par pas de 15 minutes, de 5 h à 9 h le lendemain (112 pas). Le transformateur est limité à ±40 kW et une projection
+    de sécurité ramène toute action dans les limites. Les mêmes conducteurs sont rejoués pour toutes les méthodes, et l'offre de contrat
+    est imposée (à personne ou à tout le monde) pour comparer à armes égales.</p>
+    <p><b>Le contrat.</b> À l'arrivée de chaque véhicule <i>ij</i>, l'opérateur décide de proposer ou non (o<sub>ij</sub> ∈ {0, 1}) un contrat flexible :
+    le droit d'utiliser la voiture pour le V2G et une garantie réduite à une fraction ρ de l'énergie demandée, contre un rabais δ.
+    Le conducteur accepte (a<sub>ij</sub> = 1) avec une probabilité logit p<sub>ij</sub> ; le contrat est en vigueur si v<sub>ij</sub> = o<sub>ij</sub>a<sub>ij</sub> = 1.</p>
+    <p><b>Objectif : le profit net de l'opérateur sur la journée</b></p>
+    <div class="eq">max J = Σ<sub>t</sub> [ Σ<sub>i,j</sub> ( π<sup>ch</sup>(1 − δv<sub>ij</sub>)(P<sup>ch</sup><sub>ij,t</sub> + P<sup>dis</sup><sub>ij,t</sub>) − c<sup>ch</sup><sub>t</sub>P<sup>ch</sup><sub>ij,t</sub> + c<sup>dis</sup><sub>t</sub>P<sup>dis</sup><sub>ij,t</sub> − κ(P<sup>ch</sup><sub>ij,t</sub> − P<sup>dis</sup><sub>ij,t</sub>) ) Δt − λU<sub>t</sub> ]</div>
+    <p style="margin-top:.6rem">(a) paiement du conducteur, réduit si le contrat est en vigueur, l'énergie reprise en V2G étant remboursée ;
+    (b) achat au réseau au prix variable ; (c) revente V2G ; (d) usure de la batterie dans les deux sens ;
+    (e) pénalité λ par kWh promis mais non livré aux véhicules qui partent. Valeurs utilisées : π<sup>ch</sup> = 0,40 €/kWh, κ = 0,05 €/kWh,
+    λ = 1 €/kWh, ρ = 80 %, δ = 15 % (5 et 10 % testés aussi).</p>
+    <p><b>Contraintes ajoutées à celles d'EV2Gym</b> (puissance, énergie, courants, transformateur) :</p>
+    <div class="table-wrap">
+    <table>
+      <tbody>
+        <tr><td>(23)</td><td style="text-align:left">E*<sub>ij</sub> = E<sup>arr</sup><sub>ij</sub> + (1 − (1 − ρ)v<sub>ij</sub>) E<sup>req</sup><sub>ij</sub></td><td style="text-align:left">garantie selon le contrat</td></tr>
+        <tr><td>(24)</td><td style="text-align:left">U<sub>t</sub> = Σ<sub>ij</sub> 1[t = t<sup>dep</sup><sub>ij</sub>] max(0, E*<sub>ij</sub> − E<sub>ij,t<sup>dep</sup></sub>)</td><td style="text-align:left">garantie souple</td></tr>
+        <tr><td>(25)</td><td style="text-align:left">ω<sup>dis</sup><sub>ij,t</sub> ≤ v<sub>ij</sub></td><td style="text-align:left">V2G seulement sous contrat</td></tr>
+        <tr><td>(26)</td><td style="text-align:left">o<sub>ij</sub> ≤ 1[δπ<sup>ch</sup>E<sup>req</sup><sub>ij</sub> &lt; V<sub>ij</sub>(c)]</td><td style="text-align:left">offrir seulement si rentable</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p>V<sub>ij</sub>(c) = 𝔼[R<sub>ij</sub> | c] − 𝔼[R<sub>ij</sub> | c<sub>0</sub>] est la <i>valeur de la flexibilité</i> du véhicule : le gain du contrat c par rapport au contrat par défaut.
+    Le problème, non linéaire et stochastique, est formulé comme un MDP (état : véhicules branchés et prix ; action : puissance par borne ;
+    récompense : le terme entre crochets de J) ; à chaque pas, une projection ramène les puissances dans les contraintes d'EV2Gym.
+    Dans les expériences ci-dessous, l'offre est imposée à toutes les méthodes (à personne ou à tout le monde), ce qui mesure directement V(c) en moyenne.</p>
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th>Méthode</th><th style="text-align:left">Principe</th></tr></thead>
+      <tbody>
+        <tr><td><b>MPC</b></td><td style="text-align:left;white-space:normal">Programme linéaire sur les 12 h suivantes, résolu à chaque pas ; garanties au départ annoncé avec 30 min de marge.</td></tr>
+        <tr><td><b>Oracle</b></td><td style="text-align:left;white-space:normal">Le même programme, avec les vrais départs et les véhicules à venir : le plafond atteignable.</td></tr>
+        <tr><td><b>PPO</b></td><td style="text-align:left;white-space:normal">Agent appris (53 observations), entraîné 700 000 pas avec 30 min d'erreur et δ = 15 %.</td></tr>
+        <tr><td><b>PPO-horizon</b></td><td style="text-align:left;white-space:normal">PPO avec 12 h de prix et l'urgence de chaque véhicule (110 observations).</td></tr>
+        <tr><td><b>AFAP, ALAP</b></td><td style="text-align:left;white-space:normal">Heuristiques d'EV2Gym : charger dès l'arrivée, ou au dernier moment.</td></tr>
+        <tr><td><b>PriceAware</b></td><td style="text-align:left;white-space:normal">Charge aux prix bas, décharge en V2G aux prix hauts.</td></tr>
+      </tbody>
+    </table>
+    </div>
+
+    <h3 class="title is-4" style="margin-top:2rem">Profit net moyen par jour (€) selon l'erreur sur le départ annoncé</h3>
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th>Méthode</th><th>0 min</th><th>30 min</th><th>60 min</th></tr></thead>
+      <tbody>
+        <tr><td>Oracle</td><td>33,42</td><td>33,42</td><td>33,42</td></tr>
+        <tr><td>MPC</td><td><b>33,36</b></td><td><b>33,30</b></td><td><b>32,34</b></td></tr>
+        <tr><td>PriceAware</td><td>32,83</td><td>31,63</td><td>29,11</td></tr>
+        <tr><td>PPO-horizon</td><td>31,24</td><td>31,24</td><td>31,23</td></tr>
+        <tr><td>AFAP</td><td>31,21</td><td>31,21</td><td>31,21</td></tr>
+        <tr><td>PPO</td><td>28,36</td><td>28,34</td><td>28,31</td></tr>
+        <tr><td>ALAP</td><td>27,57</td><td>18,13</td><td>3,27</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="is-size-7">Moyennes sur 28 jours, sans contrat proposé. L'oracle connaît les vrais départs : l'erreur ne l'affecte pas.</p>
+
+    <h3 class="title is-4" style="margin-top:2rem">Vérifications</h3>
+    <ul>
+      <li>Surcharge maximale du transformateur : 0 kW sur 1 344 journées simulées.</li>
+      <li>Aucune énergie V2G retirée sans contrat.</li>
+      <li>Récompense égale à la somme de ses termes, et somme des bilans des véhicules égale à J (écart 0).</li>
+      <li>J recoupé à l'identique par un second script (<code>evaluate.py</code>) pour les 7 méthodes.</li>
+      <li>72 tests automatiques : contrats, acceptation, projection sur 500 actions aléatoires.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- Références -->
+<section class="section hero is-light">
+  <div class="container is-max-desktop content">
+    <h2 class="title is-3">Références</h2>
+    <ol>
+      <li>ElaadNL. <i>ElaadNL open datasets for electric mobility research.</i>
+        <a href="https://platform.elaad.io/analyses/ElaadNLopendata.php" target="_blank">platform.elaad.io</a></li>
+      <li>S. Orfanoudakis, C. Diaz-Londono, Y. E. Yılmaz, P. Palensky et P. P. Vergara. EV2Gym: A flexible V2G simulator for EV smart charging
+        research and benchmarking. <i>IEEE Transactions on Intelligent Transportation Systems</i>, 26(2):2410–2421, février 2025.</li>
+    </ol>
+  </div>
+</section>
+
+<!-- BibTeX -->
+  <section class="section" id="BibTeX">
+    <div class="container is-max-desktop content">
+      <div class="bibtex-header">
+        <h2 class="title">BibTeX</h2>
+        <button class="copy-bibtex-btn" onclick="copyBibTeX()" title="Copier le BibTeX">
+          <i class="fas fa-copy"></i>
+          <span class="copy-text">Copier</span>
+        </button>
+      </div>
+      <pre id="bibtex-code"><code>@misc{jeribi2026flexpark,
+  title       = {FlexPark: A Flexibility Market for Electric Vehicle Charging},
+  author      = {Jeribi, Adam and Rahmouni, Abdelghafour and Tcheneghon Motcheyo, Herman},
+  year        = {2026},
+  institution = {Universit\'e de Montr\'eal},
+  note        = {Projet de recherche}
+}</code></pre>
+    </div>
+  </section>
+  </main>
+
+  <footer class="footer">
+  <div class="container">
+    <div class="columns is-centered">
+      <div class="column is-8">
+        <div class="content">
+          <p>
+            Adam Jeribi, Abdelghafour Rahmouni et Herman Tcheneghon Motcheyo · Université de Montréal, 2026.<br>
+            Cette page utilise l'<a href="https://github.com/eliahuhorwitz/Academic-project-page-template" target="_blank">Academic Project Page Template</a>,
+            adapté de la page du projet <a href="https://nerfies.github.io" target="_blank">Nerfies</a>.
+            Ce site est sous licence <a rel="license" href="http://creativecommons.org/licenses/by-sa/4.0/" target="_blank">Creative Commons Attribution-ShareAlike 4.0 International</a>.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+  </footer>
+
+</body>
+</html>
