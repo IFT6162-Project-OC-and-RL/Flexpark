@@ -1,35 +1,5 @@
-"""Programme linéaire de recharge, commun au MPC et à l'oracle.
-
-Le problème (sur un horizon de K pas, k = 0..K−1, durée Δt en heures)
---------------------------------------------------------------------
-Variables, pour chaque VE i et chaque pas k où il est branché :
-    c_ik ≥ 0   puissance de charge (kW)
-    d_ik ≥ 0   puissance de décharge V2G (kW), forcée à 0 sans contrat flexible
-    s_i  ≥ 0   énergie garantie manquante (kWh), variable d'écart
-
-c et d sont les puissances CÔTÉ BATTERIE (le rendement est déjà inclus dans
-leurs bornes : Pch = η × puissance max). Énergie :
-    E_ik = E_i0 + Δt · Σ_{j < k} (c_ij − d_ij)        (au début du pas k)
-
-Maximiser le profit de l'opérateur (même J que l'environnement) :
-    Σ_i Σ_k Δt [ π_i (c_ik − d_ik)          paiement du conducteur (a)
-               − p_k c_ik + q_k d_ik        achat (b) et revente (c) au réseau
-               − κ (c_ik + d_ik) ]          usure (d)
-    − λ Σ_i s_i                             garantie non tenue (e)
-
-sous les contraintes
-    0 ≤ c_ik ≤ Pch_i,   0 ≤ d_ik ≤ Pdis_i                  (bornes du VE et de la borne)
-    Emin_i ≤ E_ik ≤ Cap_i                                    (batterie)
-    Δt c_ik ≤ (1 − ρ_i)(Cap_i − E_ik)                        (ralentissement près de 100 %, modèle d'EV2Gym)
-    E_i,target(i) + s_i ≥ E*_i                               (garantie, si le départ est dans l'horizon)
-    Σ_i c_ik ≤ Haut_k,   Σ_i d_ik ≤ −Bas_k                  (transformateur, par transformateur)
-
-Sans V2G, le modèle est un PL. Dès qu'un VE peut décharger, des variables
-binaires interdisent de charger et décharger au même pas (MILP HiGHS).
-Les contraintes ordinaires de transformateur portent sur la puissance pilote
-c/eta_ch et d/eta_dis, comme la projection de sécurité. La dynamique batterie
-et le comptage réseau restent ceux, approximatifs, d'EV2Gym.
-"""
+"""Optimise les puissances côté batterie sous contraintes d'énergie, de garantie et de réseau.
+Le V2G utilise un MILP pour interdire la charge et la décharge simultanées."""
 
 from __future__ import annotations
 
@@ -66,12 +36,8 @@ class EVPlanInput:
 def solve_charging_lp(evs: list[EVPlanInput], p_buy: np.ndarray, p_sell: np.ndarray,
                       upper: np.ndarray, lower: np.ndarray, dt: float,
                       wear: float, penalty: float) -> tuple[dict, float]:
-    """Résout le programme linéaire.
-
-    p_buy, p_sell : prix réseau d'achat et de vente signés (€/kWh), taille K.
-    upper, lower  : tableaux (n_transformateurs, K) : puissance max / min laissée aux VE (kW).
-    Renvoie ({key: puissance nette (kW) par pas de l'horizon}, profit optimal du modèle en €).
-    """
+    """Renvoie les puissances nettes par véhicule (kW) et le profit optimal du modèle (€).
+    Les prix sont signés (€/kWh) ; les limites réseau ont la forme (transformateurs, horizon)."""
     p_buy, p_sell = np.asarray(p_buy, dtype=float), np.asarray(p_sell, dtype=float)
     upper, lower = np.asarray(upper, dtype=float), np.asarray(lower, dtype=float)
     K = len(p_buy)
@@ -101,7 +67,7 @@ def solve_charging_lp(evs: list[EVPlanInput], p_buy: np.ndarray, p_sell: np.ndar
             raise RuntimeError("No EV available to compensate fixed transformer load")
         return {}, 0.0
 
-    # --- indexation des variables : [c_i(start..end), d_i(start..end)] pour chaque VE, puis s_i ---
+    # Indexation des variables : [c_i(start..end), d_i(start..end)] pour chaque ve, puis s_i.
     blocks, n = [], 0
     for ev in evs:
         L = ev.end - ev.start + 1
@@ -165,8 +131,8 @@ def solve_charging_lp(evs: list[EVPlanInput], p_buy: np.ndarray, p_sell: np.ndar
             cum = [(c0 + j, -dt) for j in range(m + 1)] + [(d0 + j, dt) for j in range(m + 1)]
             add(cum + [(s_index[i], -1.0)], ev.e0 - ev.e_target)
 
-    # Ordinary limits match the conservative pilot-power safety layer.
-    # If fixed loads alone exceed a limit, require actual battery-side compensation.
+    # Les limites ordinaires suivent la projection de sécurité en puissance pilote.
+    # Une surcharge des charges fixes impose une compensation côté batterie.
     for w in range(upper.shape[0]):
         for k in range(K):
             ch, dis, net = [], [], []
@@ -183,7 +149,7 @@ def solve_charging_lp(evs: list[EVPlanInput], p_buy: np.ndarray, p_sell: np.ndar
                 add(net, float(upper[w, k]))
                 add([(j, -v) for j, v in net], -float(lower[w, k]))
 
-    # Shared station budget: also prevents EV2Gym's multiport renormalization.
+    # Le budget partagé évite la renormalisation des bornes multiports par EV2Gym.
     stations = {ev.station for ev in evs if ev.station is not None}
     for station in stations:
         members = [(ev, block) for ev, block in zip(evs, blocks) if ev.station == station]

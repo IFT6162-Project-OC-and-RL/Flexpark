@@ -1,9 +1,5 @@
-"""Contrôleur clairvoyant à modèle linéaire, limité au contrat standard.
-
-Il connaît les profils futurs et les départs réels mais exécute un modèle
-approximatif soumis à projection. Ni son profit réalisé ni `plan_value`
-ne sont des bornes supérieures certifiées du problème EV2Gym.
-"""
+"""Contrôleur clairvoyant sous contrat standard, utilisant les arrivées et départs réels.
+Ce modèle approximatif ne constitue pas une borne d'optimalité du simulateur."""
 
 from __future__ import annotations
 
@@ -36,7 +32,7 @@ class Oracle(_Policy):
             self.plan_value = 0.0
         evs, port_of = [], {}
 
-        # VE branchés : état actuel, VRAI départ
+        # VE branchés : état actuel, départ réel
         present = set()
         for i, ev in enumerate(env.port_evs()):
             if ev is None:

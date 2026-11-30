@@ -7,9 +7,14 @@ import numpy as np
 
 class _Policy:
 
+    # "none" : personne ; "all" : tout le monde ; "rule26" : seulement si rentable (règle 26)
+    OFFER_MODES = ("none", "all", "rule26")
+
     def __init__(self, offer: str = "none"):
-        assert offer in ("none", "all"), offer
+        assert offer in self.OFFER_MODES, offer
         self.offer = offer
+        self.rule_horizon, self.rule_margin = 48, 2       # modèle utilisé pour estimer V_ij(c)
+        self.offer_log: list[dict] = []                   # décisions de la règle 26 (valeur, coût, offre)
 
     @property
     def name(self) -> str:
@@ -17,6 +22,9 @@ class _Policy:
 
     def _offers(self, env) -> np.ndarray:
         # > 0 : proposer le contrat ; seul le signe compte
+        if self.offer == "rule26":
+            from flexpark.baselines.offer_rule import rule26_offers     # import tardif : évite un cycle avec mpc.py
+            return rule26_offers(env, self.rule_horizon, self.rule_margin, log=self.offer_log)
         return np.full(env.n_ports, 1.0 if self.offer == "all" else -1.0)
 
     def act(self, env) -> np.ndarray:
@@ -57,38 +65,28 @@ class EV2GymHeuristic(_Policy):
 
 
 class AFAP(EV2GymHeuristic):
-    #EV2Gym : charger à fond dès que possible (As Fast As Possible).
+    # Recharge à puissance maximale dès l’arrivée.
     def __init__(self, offer: str = "none"):
         super().__init__(ev2gym_h.ChargeAsFastAsPossible, "AFAP", offer)
 
 
 class AFAPToTarget(EV2GymHeuristic):
-    #EV2Gym : à fond, mais s'arrête à la capacité désirée (desired_capacity)."""
+    # Recharge à puissance maximale jusqu’à la capacité cible.
 
     def __init__(self, offer: str = "none"):
         super().__init__(ev2gym_h.ChargeAsFastAsPossibleToDesiredCapacity, "AFAP-cible", offer)
 
 
 class ALAP(EV2GymHeuristic):
-    #As Late As Possible (EV2Gym) : attendre, puis charger à fond juste à temps
-    #pour remplir la batterie avant le départ.
+    # Retarde la recharge pour atteindre la cible au départ annoncé.
 
     def __init__(self, offer: str = "none", departure: str = "declared"):
         super().__init__(ev2gym_h.ChargeAsLateAsPossible, "ALAP", offer, departure)
 
 
 class PriceAware(_Policy):
-    #Recharge intelligente avec une règle simple, VE par VE.
-
-    #Pour chaque VE, avec le temps restant τ jusqu'au départ DÉCLARÉ :
-    #  1. Urgence  : s'il faut au moins τ − 1 pas à pleine puissance pour
-    #                atteindre E*, on charge à fond (tenir la garantie d'abord).
-    #  2. Bon prix : si le prix actuel est parmi les 30 % les plus bas d'ici le
-    #                départ, on charge à fond.
-    #  3. V2G      : si le contrat le permet, que le prix est parmi les 20 % les
-    #                plus hauts, et qu'on aura encore le temps de recharger
-    #                ensuite, on décharge à fond.
-    #  4. Sinon on attend (puissance 0).
+    # Priorise la garantie, puis arbitre la recharge et le V2G selon les quantiles de prix.
+    # Le départ annoncé détermine l’horizon et la possibilité de recharger après décharge.
 
     def __init__(self, offer: str = "none", low_q: float = 0.3, high_q: float = 0.8, margin: int = 1):
         super().__init__(offer)
@@ -103,8 +101,7 @@ class PriceAware(_Policy):
                 continue
             cs = env.port_station(i)
 
-            # Contrat encore indécis (VE qui vient d'arriver) : prudence, on
-            # raisonne comme sous c0 (garantie totale, pas de V2G).
+            # Utilise le contrat standard tant que l’offre n’est pas décidée.
             pending = ev.flex_contract is None
             target = ev.flex_e_star_c0 if pending else ev.flex_e_guaranteed
             v2g = (not pending) and ev.flex_contract.v2g_allowed

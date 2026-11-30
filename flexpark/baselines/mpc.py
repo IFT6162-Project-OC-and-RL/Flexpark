@@ -1,21 +1,6 @@
-"""MPC à horizon glissant (contrôle prédictif).
+"""Commande prédictive utilisant les prix connus et les départs annoncés, avec marge de sécurité.
+Seule la première décision du plan est appliquée avant la réoptimisation."""
 
-À chaque pas de 15 min :
-  1. on regarde les VE branchés : énergie, garantie E*, départ ANNONCÉ, contrat ;
-  2. on prend les prix des H prochains pas (prix day-ahead, connus à l'avance) ;
-  3. on résout le programme linéaire de lp_model.py sur cet horizon ;
-  4. on applique SEULEMENT la première décision, puis on recommence au pas suivant.
-
-L'étape 4 (boucle fermée) corrige les écarts entre le modèle linéaire et la vraie
-physique d'EV2Gym (rendement < 1, ralentissement près de 100 %), et absorbe
-les surprises (nouvelles arrivées, départ plus tôt qu'annoncé).
-
-Ce que le MPC ne connaît PAS (comme l'agent PPO) : le vrai départ, les VE qui
-vont arriver, la réponse future des conducteurs. Pour se protéger d'un départ
-plus tôt qu'annoncé, il vise E* `margin_steps` pas AVANT le départ annoncé.
-"""
-
-from __future__ import annotations
 
 import math
 import warnings
@@ -45,12 +30,8 @@ def _limits(env, t: int, K: int) -> tuple[np.ndarray, np.ndarray]:
 
 
 def efficiencies(ev, cs) -> tuple[float, float]:
-    """Rendements de charge et de décharge d'EV2Gym au courant de pleine puissance.
-
-    EV2Gym donne le rendement soit comme un nombre, soit comme un dictionnaire
-    {courant (A) : rendement (%)}. On le lit au courant correspondant à la
-    puissance max (ex. 11 kW en 400 V triphasé ≈ 16 A) : ≈ 0,9 pour la plupart des VE.
-    """
+    """Renvoie les rendements EV2Gym au courant maximal admissible de chaque sens.
+    Accepte un rendement constant ou une table de rendements par courant."""
     volts = cs.voltage * math.sqrt(cs.phases) / 1000
     amps_ch = round(min(cs.get_max_power(), ev.max_ac_charge_power) / volts)
     amps_dis = round(min(abs(cs.get_min_power()), abs(ev.max_discharge_power)) / volts)
@@ -72,7 +53,7 @@ def taper_factor(ev, p_ch_battery: float, dt: float) -> float:
 def ev_input(env, ev, cs, key, t: int, start: int, departure: int, K: int, margin: int, e_now: float,
              contract) -> EVPlanInput:
     """Traduit un VE d'EV2Gym en données pour le programme linéaire (puissances côté batterie)."""
-    # The environment settles every remaining guarantee at the final actionable step.
+    # Les garanties restantes sont réglées au dernier pas de décision.
     effective_departure = min(departure, env.simulation_length - 1)
     end = min(effective_departure - t, K - 1)
     in_horizon = effective_departure - t <= K - 1
@@ -96,11 +77,8 @@ def ev_input(env, ev, cs, key, t: int, start: int, departure: int, K: int, margi
 
 
 def to_action(env, plan_kw: np.ndarray) -> np.ndarray:
-    """Puissance côté batterie (kW) par port → commande [-1, 1] de la borne (convention EV2Gym).
-
-    Both signs invert EV2Gym's battery-energy convention by dividing by efficiency.
-    This is a nominal inverse; current-dependent efficiency and taper remain approximate.
-    """
+    """Convertit les puissances côté batterie (kW) en commandes de borne dans [-1, 1].
+    L'inversion du rendement est nominale ; le ralentissement de charge reste approximatif."""
     a = np.zeros(env.n_ports)
     for i, ev in enumerate(env.port_evs()):
         if ev is None:
@@ -112,8 +90,34 @@ def to_action(env, plan_kw: np.ndarray) -> np.ndarray:
     return np.clip(a, -1.0, 1.0)
 
 
+def plan_inputs(env, K: int, margin: int, overrides: dict | None = None) -> list[EVPlanInput]:
+    """Construit les données du plan sur K pas à partir des véhicules présents.
+    Les contrats fournis dans overrides remplacent temporairement ceux des ports concernés."""
+    t, overrides = env.ev2gym.current_step, overrides or {}
+    evs = []
+    for i, ev in enumerate(env.port_evs()):
+        if ev is None:
+            continue
+        contract = overrides.get(i, ev.flex_contract if ev.flex_contract is not None else env.default)
+        evs.append(ev_input(env, ev, env.port_station(i), key=i, t=t, start=0,
+                            departure=ev.flex_declared_departure, K=K, margin=margin,
+                            e_now=float(ev.current_capacity), contract=contract))
+    return evs
+
+
+def solve_plan(env, evs: list[EVPlanInput], K: int, penalty: float | None = None) -> tuple[dict, float]:
+    """Résout le plan sur les prix et limites réseau des K prochains pas : ({port: kW par pas}, profit du modèle)."""
+    t = env.ev2gym.current_step
+    cs0 = env.ev2gym.charging_stations[0].id
+    p_buy = (-env.ev2gym.charge_prices[cs0, t:t + K])
+    p_sell = (env.ev2gym.discharge_prices[cs0, t:t + K])
+    up, lo = _limits(env, t, K)
+    return solve_charging_lp(evs, p_buy, p_sell, up, lo, env.dt_hours, env.battery_wear,
+                             penalty if penalty is not None else env.penalty)
+
+
 class MPC(_Policy):
-    """MPC sur le départ annoncé. offer : "none" ou "all" (comme les heuristiques)."""
+    """MPC sur le départ annoncé. offer : "none", "all" ou "rule26" (comme les heuristiques)."""
 
     def __init__(self, offer: str = "none", horizon: int = 48, margin_steps: int = 2, penalty_weight: float | None = None):
         if not isinstance(horizon, int) or horizon <= 0:
@@ -124,6 +128,7 @@ class MPC(_Policy):
             raise ValueError("penalty_weight must be finite and nonnegative")
         super().__init__(offer)
         self.horizon, self.margin, self.penalty_weight = horizon, margin_steps, penalty_weight
+        self.rule_horizon, self.rule_margin = horizon, margin_steps      # la règle 26 utilise le même modèle
         self.solver_failures = 0
 
     @property
@@ -133,31 +138,18 @@ class MPC(_Policy):
     def powers(self, env) -> np.ndarray:
         t, T = env.ev2gym.current_step, env.simulation_length
         K = max(1, min(self.horizon, T - t))
-        evs, ports = [], {}
-        for i, ev in enumerate(env.port_evs()):
-            if ev is None:
-                continue
-            # contrat encore indécis (VE qui vient d'arriver) : on raisonne comme sous c0 (prudence)
-            contract = ev.flex_contract if ev.flex_contract is not None else env.default
-            evs.append(ev_input(env, ev, env.port_station(i), key=i, t=t, start=0,
-                                departure=ev.flex_declared_departure, K=K, margin=self.margin,
-                                e_now=float(ev.current_capacity), contract=contract))
-            ports[i] = True
+        # contrat encore indécis (VE qui vient d'arriver) : on raisonne comme sous c0 (prudence)
+        evs = plan_inputs(env, K, self.margin)
         if not evs:
             return np.zeros(env.n_ports)
-        cs0 = env.ev2gym.charging_stations[0].id
-        p_buy = (-env.ev2gym.charge_prices[cs0, t:t + K])
-        p_sell = (env.ev2gym.discharge_prices[cs0, t:t + K])
-        up, lo = _limits(env, t, K)
         try:
-            plans, _ = solve_charging_lp(evs, p_buy, p_sell, up, lo, env.dt_hours, env.battery_wear,
-                                         self.penalty_weight if self.penalty_weight is not None else env.penalty)
+            plans, _ = solve_plan(env, evs, K, self.penalty_weight)
         except RuntimeError as exc:
             self.solver_failures += 1
             warnings.warn(f"MPC solve failed; target-charge fallback: {exc}", RuntimeWarning)
             return np.array([float(ev is not None and ev.current_capacity < ev.flex_e_guaranteed)
                              for ev in env.port_evs()])
         first = np.zeros(env.n_ports)
-        for i in ports:
-            first[i] = plans[i][0]
+        for ev in evs:
+            first[ev.key] = plans[ev.key][0]
         return to_action(env, first)
