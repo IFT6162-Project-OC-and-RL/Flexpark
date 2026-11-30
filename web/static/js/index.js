@@ -47,11 +47,11 @@ function copyBibTeX() {
         navigator.clipboard.writeText(bibtexElement.textContent).then(function() {
             // Success feedback
             button.classList.add('copied');
-            copyText.textContent = 'Copié';
+            copyText.textContent = document.documentElement.lang === 'en' ? 'Copied' : 'Copié';
             
             setTimeout(function() {
                 button.classList.remove('copied');
-                copyText.textContent = 'Copier';
+                copyText.textContent = document.documentElement.lang === 'en' ? 'Copy' : 'Copier';
             }, 2000);
         }).catch(function(err) {
             console.error('Failed to copy: ', err);
@@ -64,10 +64,10 @@ function copyBibTeX() {
             document.body.removeChild(textArea);
             
             button.classList.add('copied');
-            copyText.textContent = 'Copié';
+            copyText.textContent = document.documentElement.lang === 'en' ? 'Copied' : 'Copié';
             setTimeout(function() {
                 button.classList.remove('copied');
-                copyText.textContent = 'Copier';
+                copyText.textContent = document.documentElement.lang === 'en' ? 'Copy' : 'Copier';
             }, 2000);
         });
     }

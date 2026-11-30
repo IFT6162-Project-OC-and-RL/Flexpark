@@ -135,13 +135,152 @@ table.live td,table.live th{font-size:12.5px;padding:5px 6px} table.live tr.tot 
 .flashg{animation:flashg .8s ease-out} @keyframes flashg{from{background:color-mix(in srgb,var(--charge) 22%,transparent)}to{background:transparent}}
 @media (prefers-reduced-motion:reduce){.flash,.flashg{animation:none}}
 html.embed .standalone{display:none}
-html.embed body{padding:0 4px 8px}
+/* ================= Thème « tableau de bord » ================= */
+:root{
+  --bg:#f5f7fa; --ink:#0f172a; --muted:#64748b; --line:#e5e9f0; --soft:#f8fafc;
+  --charge:#0e7490; --dis:#c2410c; --accent:#2563eb;
+  --f-mono:"Inter","Segoe UI",-apple-system,BlinkMacSystemFont,sans-serif;
+  --radius:10px; --shadow:0 1px 2px rgb(15 23 42 / .04),0 1px 3px rgb(15 23 42 / .06);
+}
+body{font-size:14px;background:var(--bg)}
+.mono,td,.pw,.kv strong,.log,.badge,.stall .hd,.gl,.dep,.leave,pre{font-family:var(--f-body)!important;font-variant-numeric:tabular-nums}
+.wrap{gap:16px}
+
+/* en-tête (page autonome) */
+.hero-card{display:flex;flex-direction:column;gap:12px;background:#0f172a;color:#e2e8f0;border-radius:14px;padding:28px 32px}
+.hero-card h1{color:#fff;font-size:clamp(24px,3vw,32px);letter-spacing:-.01em}
+.hero-card .lede{color:#cbd5e1;max-width:86ch}
+.hero-card a.note{color:#93c5fd!important;font-weight:500}
+.hero-card>.note{color:#94a3b8}
+.hero-card .tiles{grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1px;background:#1e293b;border:1px solid #1e293b;border-radius:10px;overflow:hidden;margin-top:6px}
+.hero-card .tile{background:#111c33;border:0;padding:14px 16px}
+.hero-card .tile b{color:#fff;font-size:22px;font-weight:600}
+.hero-card .tile span{color:#94a3b8;font-size:12.5px;line-height:1.4}
+html.embed .hero-card{display:none}
+
+/* panneaux */
+.panel{border-color:var(--line);box-shadow:var(--shadow);padding:0 18px 16px;border-radius:var(--radius)}
+.panel>.row:first-child,.panel>h2:first-child,.panel>h3:first-child{margin:0 -18px 14px;padding:13px 18px;border-bottom:1px solid var(--line);background:#fbfcfd;border-radius:var(--radius) var(--radius) 0 0}
+.panel h2,.panel h3{font-size:14px;font-weight:600;letter-spacing:.005em;color:var(--ink)}
+.panel h2 .note,.panel h3 .note{font-weight:400}
+.panel .row>.note{font-size:12px}
+#card{padding-top:0}#card>h2{margin-bottom:10px}
+
+/* barre de commande */
+.ctrl{display:block;padding:0;background:#fff;border-color:var(--line)}
+@media (min-width:981px){.ctrl{position:sticky;top:0;z-index:5}}
+.ctrl-play{display:flex;align-items:center;gap:18px;padding:12px 18px;flex-wrap:wrap}
+.timebox{min-width:118px}
+.clock{font:600 26px/1 var(--f-body);color:var(--ink);letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.date{font-size:12px;color:var(--muted);margin-top:4px}
+.btns{display:flex;gap:6px;align-items:center}
+button{border-radius:7px;font-weight:500;transition:background .15s,border-color .15s,color .15s}
+button.icon{width:34px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;color:#334155}
+button.icon:hover{background:var(--soft)}
+button.primary{height:34px;min-width:92px;background:var(--ink);border-color:var(--ink);color:#fff;font-weight:600}
+button.primary:hover{background:#1e293b}
+button.primary.on{background:#fff;color:var(--ink);border-color:var(--ink)}
+.scrub{flex:1 1 240px;display:flex;align-items:center;gap:10px}
+.scrub input{accent-color:var(--ink);height:4px}
+.steplbl{font-size:12px;color:var(--muted);white-space:nowrap;min-width:56px;text-align:right;font-variant-numeric:tabular-nums}
+.liveJ{margin-left:auto;padding-left:18px;border-left:1px solid var(--line);min-width:200px}
+.liveJ small{font-size:11.5px;color:var(--muted)}
+.liveJ b{font:600 22px/1.15 var(--f-body);color:var(--ink);font-variant-numeric:tabular-nums}
+.ctrl-set{display:grid;grid-template-columns:minmax(200px,1.4fr) minmax(170px,1.1fr) auto auto minmax(150px,1fr);gap:14px 18px;align-items:end;padding:12px 18px 14px;border-top:1px solid var(--line);background:#fbfcfd;border-radius:0 0 var(--radius) var(--radius)}
+@media (max-width:1100px){.ctrl-set{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ctl{display:flex;flex-direction:column;gap:5px;font-size:11px;color:var(--muted)}
+.ctl>span{text-transform:uppercase;letter-spacing:.06em;font-weight:600;font-size:10.5px}
+.ctl-speed{min-width:110px}
+select{height:34px;padding:0 30px 0 10px;border-radius:7px;border-color:#d8dee8;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%2364748b' fill='none' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 10px center;-webkit-appearance:none;appearance:none;font-size:13.5px}
+.seg{height:34px;background:#eef1f5;border:0;border-radius:8px;padding:3px;gap:2px}
+.seg button{border-radius:6px;font-size:13px;padding:0 11px;background:transparent;color:#475569;white-space:nowrap}
+.seg button:hover{color:var(--ink)}
+.seg button.on{background:#fff;color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgb(15 23 42 / .12)}
+
+/* parking */
+.plegend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12px;color:var(--muted);margin-bottom:12px}
+.plegend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.k-ch{background:#e0f2f7;border:1px solid #8ccbdb}.k-dis{background:#fdeee4;border:1px solid #f2b48c}.k-idle{background:#f1f5f9;border:1px solid #d5dce6}
+.k-flex{background:#fff;box-shadow:inset 0 0 0 2px var(--dis)}
+.k-batt{width:18px!important;height:6px!important;border-radius:3px!important;vertical-align:1px!important;background:linear-gradient(90deg,var(--charge) 65%,#e2e8f0 65%)}
+.stalls.dense{grid-template-columns:repeat(10,minmax(0,1fr));gap:6px}
+@media (max-width:600px){.stalls.dense{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.stall{border:1px solid var(--line);border-radius:7px;transition:transform .15s,box-shadow .15s}
+.stalls.dense .stall{min-height:60px;padding:5px 6px;gap:3px;justify-content:space-between}
+.stalls.dense .stall:not(.occ){align-items:center;justify-content:center;background:#fbfcfd;border-style:dashed;border-color:#e3e8ef}
+.stalls.dense .num{font-size:10.5px;color:#b4bfcc;font-variant-numeric:tabular-nums}
+.stalls.dense .hd{font-size:10px;color:#64748b}
+.stalls.dense .pw{font-size:11.5px;font-weight:600;white-space:nowrap}
+.stalls.dense .batt{height:6px;border-radius:3px;border:0;background:#dfe5ec;overflow:visible}
+.stalls.dense .batt i{border-radius:3px;opacity:1}
+.stalls.dense .batt b{top:-2px;bottom:-2px;width:2px;background:var(--ink)}
+.stall.occ.st-ch{background:#eef8fb;border-color:#b5dde7}
+.stall.occ.st-dis{background:#fef4ed;border-color:#f6c9a8}
+.stall.occ.st-dis .batt i{background:var(--dis)}
+.stall.occ.st-idle{background:#f5f7fa}
+.stall.occ.flexc{box-shadow:inset 0 0 0 1.5px var(--dis)}
+.stall.sel{outline:2px solid var(--accent);outline-offset:1px}
+.stall .fx{font-size:9px;font-weight:700;color:var(--dis);letter-spacing:.03em}
+.stall .lv{font-size:10px;font-weight:600}.stall .lv.bad{color:var(--over)}.stall .lv.ok{color:var(--good)}
+.stall.occ:hover{transform:translateY(-1px);box-shadow:0 4px 10px rgb(15 23 42 / .1)}
+
+/* bilan */
+table{font-size:13px}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600;background:transparent}
+th,td{padding:8px 10px;border-bottom:1px solid #eef1f5}
+table.live td,table.live th{padding:8px 8px;font-size:13px}
+table.live td:first-child{color:#334155}
+table.live tr.tot td{font-weight:600;border-top:1px solid #cbd5e1;border-bottom:0;background:#fbfcfd}
+.dstep{display:block;font-size:11px;color:var(--muted);font-weight:400;margin-top:1px}
+tr:hover td{background:#fafbfc}
+.ok{color:var(--good)}.ko{color:var(--over)}
+
+/* transformateur */
+.gauge{height:14px;border:0;border-radius:7px;background:#eef1f5;margin-top:4px}
+.gauge .lim{width:2px;background:var(--over)}
+.gl{font-size:11px;margin-top:6px}
+#ovTag{font-size:11.5px;font-weight:600;border-radius:999px;padding:2px 10px;background:#eef1f5;border:0;color:#334155}
+.kv{grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin-top:14px;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.kv div{padding:9px 12px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.kv div:nth-child(3n){border-right:0}.kv div:nth-last-child(-n+3){border-bottom:0}
+.kv span{font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+.kv strong{font-size:15px;font-weight:600;margin-top:2px}
+
+/* fiche véhicule, journal */
+.card dl{font-size:13px;gap:6px 16px}
+.card dd{font-variant-numeric:tabular-nums}
+.log{font-size:12.5px;line-height:1.5;max-height:230px;gap:0}
+.log>div{padding:4px 0;border-bottom:1px solid #f1f4f8}
+.log .g{color:#15803d}.log .w{color:var(--over)}.log .c{color:var(--dis)}
+
+/* courbes */
+.chart text{font:10.5px var(--f-body);fill:#8a97a8}
+.chart line[stroke="var(--line)"]{stroke:#eef1f5}
+.legend{font-size:12px;margin:0 0 6px}
+.legend i{height:3px;border-radius:2px}
+.panel>.note:last-child,.panel>p.note{margin-top:8px;font-size:12px;line-height:1.5}
+.tip{font:12.5px var(--f-body);border-radius:8px;box-shadow:0 6px 20px rgb(15 23 42 / .15);padding:8px 10px}
+.tip b{display:block;margin-bottom:3px}
+.sw{border-radius:3px}
+.panel>.row:first-child,.panel>h2:first-child,.panel>h3:first-child{margin-bottom:12px}
+.panel[style*="flex-direction:column"]>.row:first-child{margin-bottom:2px}
+.panel .legend{margin-top:-2px}
+.panel>.row:first-child+.tw,.panel>.row:first-child+.gauge{margin-top:-4px}
+table.live th{text-transform:none;letter-spacing:0;font-size:12px;white-space:nowrap}
+.ctrl-set{display:flex;flex-wrap:wrap}
+.ctrl-set>.ctl{flex:1 1 170px;min-width:0}
+.ctrl-set>.ctl:has(.seg){flex:0 0 auto}
+.ctrl-set>.ctl:first-child{flex-basis:220px}
+.ctl>span{white-space:nowrap}
+.ctl-day{min-width:170px}
+.ctrl-set>.ctl:first-child{flex-basis:200px}
 </style>
+<link rel="stylesheet" href="static/css/demo-polish.css?v=layout3col">
 </head>
 <body>
 <div class="wrap">
 
-<header style="display:flex;flex-direction:column;gap:8px">
+<header class="hero-card">
   <a href="index.html" class="note standalone" style="color:var(--accent);font-weight:600">← Page du projet</a>
   <h1 class="standalone">FlexPark : que vaut la flexibilité d'un conducteur ?</h1>
   <p class="lede standalone">Un parking public de <span id="nPorts">10</span> bornes bidirectionnelles et un transformateur de <span id="trLim">40</span> kW. À l'arrivée, l'opérateur peut proposer
@@ -160,31 +299,40 @@ html.embed body{padding:0 4px 8px}
 <div id="app">
 <!-- ===================== commande ===================== -->
 <div class="panel ctrl" role="group" aria-label="Lecture de la simulation">
-  <div><div class="clock" id="clock">05:00</div><div class="date" id="dateLbl"></div></div>
-  <div class="liveJ" id="liveJ" aria-live="polite"></div>
-  <div class="btns">
-    <button id="bReset" title="Début de la journée">⏮</button>
-    <button id="bBack" title="Pas précédent">◀</button>
-    <button id="bPlay" class="primary">▶ Lire</button>
-    <button id="bStep" title="Pas suivant">▶|</button>
+  <div class="ctrl-play">
+    <div class="timebox"><div class="clock" id="clock">05:00</div><div class="date" id="dateLbl"></div></div>
+    <div class="btns">
+      <button id="bReset" class="icon" title="Début de l'épisode" aria-label="Début de l'épisode"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 3h2v10H3zM13 3v10L6 8z" fill="currentColor"/></svg></button>
+      <button id="bBack" class="icon" title="Pas précédent" aria-label="Pas précédent"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M11 3v10L4 8z" fill="currentColor"/></svg></button>
+      <button id="bPlay" class="primary" aria-pressed="false">Lire</button>
+      <button id="bStep" class="icon" title="Pas suivant" aria-label="Pas suivant"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M5 3v10l7-5z" fill="currentColor"/></svg></button>
+    </div>
+    <label class="scrub"><input id="scrub" type="range" min="0" value="0" aria-label="Pas de temps"><span class="steplbl" id="stepLbl">pas 0</span></label>
+    <label class="ctl ctl-day"><span>Épisode</span><select id="day"></select></label>
+    <label class="ctl ctl-speed"><span>Vitesse</span><select id="speed"><option value="500">Lente</option><option value="180" selected>Normale</option><option value="60">Rapide</option></select></label>
+    <div class="liveJ" id="liveJ" aria-live="polite"></div>
   </div>
-  <label class="scrub"><span class="note mono" id="stepLbl">pas 0</span><input id="scrub" type="range" min="0" value="0" aria-label="Pas de temps"></label>
-  <label class="ctl">Vitesse <select id="speed"><option value="500">lente</option><option value="180" selected>normale</option><option value="60">rapide</option></select></label>
-  <label class="ctl">Politique <select id="polA"></select></label>
-  <label class="ctl">Comparée à <select id="polB"></select></label>
-  <div class="ctl">Offre de contrat <div class="seg" id="offer"><button data-v="none" class="on">Personne</button><button data-v="all">Tout le monde</button></div></div>
-  <div class="ctl">Erreur sur le départ annoncé <div class="seg" id="noise"></div></div>
-  <label class="ctl">Journée <select id="day"></select></label>
+  <div class="ctrl-set">
+    <label class="ctl"><span>Politique</span><select id="polA"></select></label>
+    <label class="ctl"><span>Comparée à</span><select id="polB"></select></label>
+    <div class="ctl"><span>Offre de contrat</span><div class="seg" id="offer"><button data-v="none" class="on">Personne</button><button data-v="all">Tout le monde</button></div></div>
+    <div class="ctl"><span>Erreur de départ annoncé</span><div class="seg" id="noise"></div></div>
+  </div>
 </div>
 
+<details class="replay-guide"><summary>Comment lire cette expérience ?</summary><p>Choisissez deux politiques, un épisode et les conditions du contrat. Lancez la lecture ou déplacez le curseur temporel. Cliquez sur une borne occupée pour suivre son véhicule et sa garantie d’énergie. Les courbes pâles montrent la trajectoire enregistrée complète ; les courbes pleines suivent la lecture. Les réglages sélectionnent des simulations existantes, sans lancer une nouvelle optimisation.</p></details>
 <!-- ===================== parking + courbes ===================== -->
 <div class="main" style="margin-top:18px">
-  <div class="col">
+  <div class="col col-park">
     <section class="panel" style="display:flex;flex-direction:column;gap:10px">
       <div class="row"><h2>Le parking <span class="note" id="parkPol"></span></h2>
-        <span class="note">barre = énergie, trait = garantie E*, cliquer une voiture pour la suivre</span></div>
-      <div class="stalls" id="stalls"></div>
+        <span class="note">cliquer une voiture pour la suivre</span></div>
+      <div class="plegend"><span><i class="k-ch"></i>charge</span><span><i class="k-dis"></i>décharge (V2G)</span><span><i class="k-idle"></i>à l'arrêt</span><span><i class="k-flex"></i>contrat flexible</span><span><i class="k-batt"></i>énergie / garantie E*</span></div>
+      <p class="note" id="parkingScope"></p>
+      <div class="stalls" id="stalls" aria-describedby="parkingScope"></div>
     </section>
+  </div>
+  <div class="col col-state">
     <section class="panel">
       <div class="row"><h2>Le bilan en direct</h2><span class="note" id="liveNote"></span></div>
       <div class="tw"><table class="live" id="live"></table></div>
@@ -200,7 +348,7 @@ html.embed body{padding:0 4px 8px}
     <section class="panel card" id="card"></section>
     <section class="panel"><h2 style="margin-bottom:8px">Journal</h2><div class="log" id="log"></div></section>
   </div>
-  <div class="col">
+  <div class="col col-charts">
     <section class="panel"><h3>Prix de l'électricité ce jour-là (€/kWh)</h3><div class="legend" id="lgPrice"></div><svg class="chart" id="cPrice" viewBox="0 0 640 140"></svg></section>
     <section class="panel"><h3>Puissance du parking (kW)</h3><div class="legend" id="lgPow"></div><svg class="chart" id="cPow" viewBox="0 0 640 170"></svg>
       <p class="note">&lt; 0 : décharge vers le réseau (V2G), possible seulement sous contrat. La projection de sécurité garde la puissance entre les limites.</p></section>
@@ -226,6 +374,8 @@ html.embed body{padding:0 4px 8px}
 const D = window.FLEXPARK;
 if (!D) { document.getElementById("noData").hidden = false; document.getElementById("app").hidden = true; return; }
 const M = D.meta, T = M.T, NP = M.n_ports, $ = id => document.getElementById(id);
+// Display a fixed subset of ports; all metrics and charts retain the full simulation.
+const VISIBLE_PORTS = Math.min(20, NP);
 const NAMES = { MPC: "MPC (commande prédictive)", Oracle: "Oracle (avenir connu)", "PPO-horizon": "PPO-horizon (appris)",
   PPO: "PPO (appris)", PriceAware: "PriceAware", AFAP: "AFAP (EV2Gym)", ALAP: "ALAP (EV2Gym)" };
 const ORDER = ["MPC", "Oracle", "PPO-horizon", "PPO", "PriceAware", "AFAP", "ALAP"].filter(p => (M.policies || []).includes(p));
@@ -258,14 +408,14 @@ notice.className = "note standalone";
 notice.textContent = M.model_convention === "flexpark-corrected-v2"
   ? `Épisodes indépendants de ${M.episode_hours} h. Les cumuls ne constituent pas des semaines ou mois continus.`
   : "Archive antérieure aux corrections : épisodes de 28 h avec fenêtres potentiellement chevauchantes. Les chiffres doivent être régénérés pour évaluer le code corrigé.";
-document.body.prepend(notice);
+document.querySelector("header").append(notice);
 ORDER.forEach(p => { $("polA").add(new Option(NAMES[p], p)); $("polB").add(new Option(NAMES[p], p)); });
 $("polA").value = S.A; $("polB").value = S.B;
 for (let d = 0; d < M.anim_days; d++) $("day").add(new Option(fmtDate(dayDate(d)), d));
 $("noise").innerHTML = M.noises.map(n => `<button data-v="${n}" class="${n === S.noise ? "on" : ""}">${n} min</button>`).join("");
 $("scrub").max = T - 1;
 const segBind = (id, fn) => $(id).querySelectorAll("button").forEach(b => b.onclick = () => {
-  $(id).querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); fn(b.dataset.v); });
+  $(id).querySelectorAll("button").forEach(x => (x.classList.toggle("on", x === b), x.setAttribute("aria-pressed", String(x === b)))); fn(b.dataset.v); });
 if (M.offers.includes("rule26")) {
   const button = document.createElement("button"); button.dataset.v = "rule26";
   button.textContent = "Si rentable (règle 26)"; $("offer").appendChild(button);
@@ -274,6 +424,7 @@ if (M.offers.includes("learned")) {
   const button = document.createElement("button"); button.dataset.v = "learned";
   button.textContent = "Choisie par l'agent"; $("offer").appendChild(button);
 }
+document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', String(b.classList.contains('on'))));
 segBind("offer", v => { S.offer = v; S.sel = null; refresh(); });
 segBind("noise", v => { S.noise = +v; S.sel = null; refresh(); });
 // méthodes disponibles pour l'offre choisie (l'oracle n'existe qu'avec l'offre à personne)
@@ -293,8 +444,8 @@ $("day").onchange = () => { stop(); S.day = +$("day").value; S.cur = 0; S.sel = 
 
 // ---------- lecture ----------
 function tick() { if (S.cur >= T - 1) { stop(); return; } S.cur++; renderFrame(); }
-function play() { if (S.cur >= T - 1) S.cur = 0; $("bPlay").textContent = "⏸ Pause"; timer = setInterval(tick, +$("speed").value); }
-function stop() { clearInterval(timer); timer = null; $("bPlay").textContent = "▶ Lire"; }
+function play() { if (S.cur >= T - 1) S.cur = 0; $("bPlay").textContent = "Pause"; $("bPlay").classList.add("on"); $("bPlay").setAttribute("aria-pressed", "true"); timer = setInterval(tick, +$("speed").value); }
+function stop() { clearInterval(timer); timer = null; $("bPlay").textContent = "Lire"; $("bPlay").classList.remove("on"); $("bPlay").setAttribute("aria-pressed", "false"); }
 $("bPlay").onclick = () => timer ? stop() : play();
 $("bStep").onclick = () => { stop(); tick(); };
 $("bBack").onclick = () => { stop(); S.cur = Math.max(0, S.cur - 1); renderFrame(); };
@@ -305,10 +456,14 @@ $("speed").onchange = () => { if (timer) { stop(); play(); } };
 // ---------- parking ----------
 const carSvg = c => `<svg width="30" height="16" viewBox="0 0 30 16" aria-hidden="true"><path d="M3 11 L5 5 Q6 3 9 3 L20 3 Q23 3 25 6 L28 9 L28 12 L3 12 Z" fill="${c}"/><circle cx="9" cy="12.5" r="2.6" fill="var(--ink)"/><circle cx="22" cy="12.5" r="2.6" fill="var(--ink)"/></svg>`;
 function renderStalls() {
-  const A = tr(S.A), t = S.cur, box = $("stalls");
-  if (box.children.length !== NP) { box.innerHTML = ""; for (let i = 0; i < NP; i++) { const d = document.createElement("div"); d.className = "stall"; d.onclick = () => { const v = occupant(S.cur, i, tr(S.A)); if (v) { S.sel = v.id; renderFrame(); } }; box.appendChild(d); } lastIds = []; }
-  for (let i = 0; i < NP; i++) {
+  const A = tr(S.A), t = S.cur, box = $("stalls"), dense = box.classList.contains("dense");
+  if (box.children.length !== VISIBLE_PORTS) { box.innerHTML = ""; for (let i = 0; i < VISIBLE_PORTS; i++) { const d = document.createElement("div"); d.className = "stall"; d.tabIndex = 0; d.setAttribute("role", "button"); d.onkeydown = event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); d.click(); } }; d.onclick = () => { const v = occupant(S.cur, i, tr(S.A)); if (v) { S.sel = v.id; renderFrame(); } }; box.appendChild(d); } lastIds = []; }
+  for (let i = 0; i < VISIBLE_PORTS; i++) {
     const d = box.children[i], v = occupant(t, i, A);
+    d.tabIndex = v ? 0 : -1;
+    d.setAttribute("aria-label", v ? `Borne ${i + 1}, véhicule ${v.id}, ${fx(A.E[i][t])} kWh. Suivre ce véhicule` : `Borne ${i + 1}, libre`);
+    d.setAttribute("aria-pressed", String(!!v && S.sel === v.id));
+    if (!v && dense) { d.className = "stall"; d.title = `Borne ${i + 1} : libre`; d.innerHTML = `<span class="num">${i + 1}</span>`; lastIds[i] = null; continue; }
     if (!v) { d.className = "stall"; d.innerHTML = `<div class="hd"><span>Borne ${i + 1}</span><span>libre</span></div><div class="empty">—</div>`; lastIds[i] = null; continue; }
     const e = A.E[i][t], p = A.P[i][t] ?? 0;
     const cls = p > 0.05 ? "ch" : p < -0.05 ? "dis" : "idle", arrow = p > 0.05 ? "▲" : p < -0.05 ? "▼" : "■";
@@ -318,7 +473,15 @@ function renderStalls() {
     let leave = "";
     if (t === v.dep) leave = v.missing_kwh > 0.05 ? `<span class="leave bad">part · manque ${fx(v.missing_kwh)} kWh</span>` : `<span class="leave ok">part · garantie tenue</span>`;
     const early = v.dep < v.decl, late = v.dep > v.decl;
-    d.className = "stall occ" + (S.sel === v.id ? " sel" : "");
+    d.className = `stall occ st-${cls}` + (S.sel === v.id ? " sel" : "") + (flex ? " flexc" : "");
+    if (dense) {
+      d.title = `Borne ${i + 1} · VE ${v.id} · ${fx(e)} / ${fx(estar)} kWh · ${flex ? "contrat flexible" : "standard"} · départ annoncé ${fmtT(v.decl)}`;
+      d.innerHTML = `<div class="hd"><span>${i + 1}</span>${flex ? '<span class="fx">V2G</span>' : ""}</div>
+        <div class="pw ${cls}${isNew ? " arrive" : ""}">${arrow} ${fx(Math.abs(p))}</div>
+        <div class="batt"><i style="width:${100 * e / v.cap}%"></i><b style="left:calc(${100 * estar / v.cap}% - 1px)"></b></div>
+        ${t === v.dep ? `<div class="lv ${v.missing_kwh > 0.05 ? "bad" : "ok"}">${v.missing_kwh > 0.05 ? "manque" : "parti ✓"}</div>` : ""}`;
+      continue;
+    }
     d.innerHTML = `<div class="hd"><span>Borne ${i + 1}</span><span>VE ${v.id}</span></div>
       <div class="car${isNew ? " arrive" : ""}">${carSvg(col)}<span class="pw ${cls}">${arrow} ${fx(Math.abs(p))} kW</span></div>
       <div class="batt" title="${fx(e)} kWh sur ${fx(v.cap, 0)}"><i style="width:${100 * e / v.cap}%"></i><b style="left:calc(${100 * estar / v.cap}% - 1px)"></b></div>
@@ -407,7 +570,7 @@ function bindChart(id) {
     const c = charts[id]; if (!c) return; const t = stepAt(e);
     const rows = c.series.filter(s => s.name && s.v[t] != null).map(s => `<div><span class="sw" style="background:${s.c}"></span>${s.name} : ${fx(s.v[t], c.opts.dec ?? 1)} ${c.opts.unit}</div>`);
     tip.innerHTML = `<b>${fmtT(t)}</b>${rows.join("")}`; tip.hidden = false;
-    tip.style.left = Math.min(innerWidth - 220, e.clientX + 14) + "px"; tip.style.top = (e.clientY + 14) + "px";
+    tip.style.left = Math.max(8, Math.min(innerWidth - tip.offsetWidth - 8, e.clientX + 14)) + "px"; tip.style.top = Math.max(8, Math.min(innerHeight - tip.offsetHeight - 8, e.clientY + 14)) + "px";
   });
   svg.addEventListener("pointerleave", () => tip.hidden = true);
   svg.addEventListener("pointerdown", e => { stop(); S.cur = stepAt(e); renderFrame(); });
@@ -449,15 +612,15 @@ function renderLive() {
   const cell = (X, k, sign, who) => {
     const v = sign * at(X, k), d = sign * (at(X, k) - prev(X, k));
     const cls = k === "penalty" && Math.abs(d) > 1e-9 && lastLive === t - 1 ? "flash" : (k === "J" && d > 1e-9 && lastLive === t - 1 ? "flashg" : "");
-    return `<td class="${cls}">${eur(v)}${Math.abs(d) > 5e-3 ? `<br><span class="note">${d > 0 ? "+" : ""}${fx(d, 2)} ce pas</span>` : ""}</td>`;
+    return `<td class="${cls}">${eur(v)}${Math.abs(d) > 5e-3 ? `<span class="dstep">${d > 0 ? "+" : ""}${fx(d, 2)}</span>` : ""}</td>`;
   };
   $("live").innerHTML = `<tr><th>à ${fmtT(t)}</th><th><span class="sw" style="background:${pcol(S.A)}"></span>${NAMES[S.A]}</th>` +
     `<th><span class="sw" style="background:${pcol(S.B)}"></span>${NAMES[S.B]}</th><th>écart</th></tr>` +
     rows.map(([k, label, sign]) => `<tr class="${k === "J" ? "tot" : ""}"><td>${label}</td>${cell(A, k, sign)}${cell(B, k, sign)}` +
       `<td class="${k === "J" ? (at(A, "J") >= at(B, "J") ? "ok" : "ko") : ""}">${(sign * (at(A, k) - at(B, k)) > 0 ? "+" : "")}${eur(sign * (at(A, k) - at(B, k)))}</td></tr>`).join("");
-  $("liveNote").textContent = "depuis 5 h";
+  $("liveNote").textContent = "cumul depuis 5 h · en petit : dernier pas";
   const dJ = at(A, "J") - at(B, "J");
-  $("liveJ").innerHTML = `<small>Profit net cumulé J</small><b style="color:${pcol(S.A)}">${eur(at(A, "J"))}</b>` +
+  $("liveJ").innerHTML = `<small>Profit net cumulé · ${S.A}</small><b>${eur(at(A, "J"))}</b>` +
     `<small>${S.B} : ${eur(at(B, "J"))} · écart <span class="${dJ >= 0 ? "ok" : "ko"}">${dJ >= 0 ? "+" : ""}${eur(dJ)}</span></small>`;
   lastLive = t;
 }
@@ -465,7 +628,7 @@ function renderLive() {
 function renderFrame() {
   S.cur = clamp(S.cur, 0, T - 1);
   $("clock").textContent = fmtT(S.cur); $("dateLbl").textContent = fmtDate(dayDate(S.day, S.cur));
-  $("scrub").value = S.cur; $("stepLbl").textContent = `pas ${S.cur}/${T - 1}`;
+  $("scrub").value = S.cur; $("scrub").setAttribute("aria-valuetext", fmtT(S.cur)); $("stepLbl").textContent = `${S.cur} / ${T - 1}`;
   renderStalls(); renderGauge(); renderLive(); renderCard(); renderLog(); renderCharts();
 }
 
@@ -499,7 +662,8 @@ function renderTiles() {
   $("tiles").innerHTML = tiles.map(([b, s]) => `<div class="tile"><b>${b}</b><span>${s}</span></div>`).join("");
 }
 function refresh() { syncPolicies(); renderFrame(); renderSameDay(); }
-$("stalls").classList.toggle("dense", NP > 20);
+$("stalls").classList.remove("dense");
+$("parkingScope").textContent = `Vue agrandie : bornes 1 à ${VISIBLE_PORTS} sur ${NP}. Les courbes, le transformateur et les résultats portent sur les ${NP} bornes de la simulation.`;
 $("nPorts").textContent = NP; $("trLim").textContent = fx(M.tr_limit_kw, 0);
 renderTiles();
 S.cur = 40; refresh();
@@ -508,7 +672,7 @@ S.cur = 40; refresh();
 if (window.parent !== window) {
   const sendHeight = () => window.parent.postMessage(
     { flexparkDemoHeight: Math.ceil(document.body.getBoundingClientRect().height) }, "*");
-  new ResizeObserver(sendHeight).observe(document.body);
+  new ResizeObserver(sendHeight).observe(document.querySelector(".wrap"));
   window.addEventListener("load", sendHeight);
 }
 })();
