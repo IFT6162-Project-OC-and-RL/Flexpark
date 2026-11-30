@@ -4,11 +4,8 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-import torch
 
-from flexpark.agents.soft_q import bellman_target
 from flexpark.baselines.heuristics import AFAP, PriceAware
-from flexpark.baselines.mpc import ContractMPC, departure_weights
 from flexpark.envir.flexpark_env import FlexParkEnv
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -36,34 +33,6 @@ def _play(env, policy, seed):
 
 def _random(env, rng=np.random.default_rng(0)):
     return rng.uniform(-1, 1, env.action_space.shape)
-
-
-def test_mpc_conditions_departures_on_car_still_connected():
-    weights = departure_weights(center=-2, spread=2, remaining=8)
-    assert weights.sum() == pytest.approx(1)
-    assert weights[0] > weights[1] > weights[2] > 0
-    np.testing.assert_array_equal(departure_weights(20, 0, 3), [0, 0, 1])
-
-
-def test_fitted_q_soft_backup_and_terminal_reward():
-    future = torch.tensor([[2.0, 2.0], [300.0, 300.0]])
-    terminal = torch.tensor([False, True])
-    reward = torch.tensor([1.0, -3.0])
-    torch.testing.assert_close(bellman_target(reward, future, terminal, 0.0), torch.tensor([3.0, -3.0]))
-    torch.testing.assert_close(
-        bellman_target(reward, future, terminal, 0.5),
-        torch.tensor([3.0 + 0.5 * np.log(2.0), -3.0], dtype=torch.float32),
-    )
-
-
-def test_contract_mpc_respects_v2g_permission_and_transformer_limit(env):
-    steps, seen = _play(env, ContractMPC().act, seed=0)
-    assert seen
-    assert max(info["overload_kw"] for _, info in steps) < 1e-3
-    for _, info in steps:
-        for event in info["events"]:
-            if event["type"] == "departure" and event["contract"] == env.default.name:
-                assert event["v2g_kwh"] == 0
 
 
 @pytest.mark.parametrize("seed", [0, 1])

@@ -52,32 +52,6 @@ Les heuristiques sont AFAP, AFAP-cible et ALAP (celles d'EV2Gym), ainsi que Pric
 | `--episodes` | 10 | nombre de journées |
 | `--out` | `results/heuristics.json` | fichier de résultats |
 
-### Comparer le MPC avec contrats
-
-```bash
-python scripts/evaluate.py --config configs/workplace_10.yaml --mpc --episodes 100 --seed-start 1000 --out results/mpc_workplace.json
-```
-
-Le MPC replanifie la recharge et la décharge à chaque pas selon les prix, les limites du site et l'incertitude sur les départs. Il évalue aussi la valeur d'une offre de contrat à l'arrivée. Le notebook [mpc_results.ipynb](notebooks/mpc_results.ipynb) présente le profit, la satisfaction au départ et une comparaison à graines identiques avec le MPC économique d'EV2Gym (`--ev2gym-mpc-only`, avec Gurobi).
-
-### Lancer la démonstration pour une présentation
-
-```bash
-python scripts/serve_webapp.py
-```
-
-Ouvrir [la démonstration locale](http://127.0.0.1:8765) avec l'environnement FlexPark activé. L'application lance une journée publique avec la graine 3069. On peut changer de site, de graine et d'incertitude sur les départs, comparer les contrôleurs et rejouer la journée pas à pas. Le code Python de chaque contrôleur apparaît sous les résultats.
-
-La démonstration utilise les fichiers locaux et fonctionne hors ligne. Les options Q-learning chargent les poids de `results/soft_q/`, produits par `python scripts/train_soft_q.py`. Le MPC d'EV2Gym requiert une licence Gurobi active. Le serveur recherche `gurobipy` dans l'environnement Python, puis dans `results/benchmark-deps/` si ce dossier existe. Utiliser `--port 8766` si le port par défaut est occupé.
-
-### Apprendre à choisir les réglages du MPC
-
-```bash
-python scripts/train_soft_q.py
-```
-
-Le Q-learning ajusté apprend à choisir chaque heure la marge sur le départ annoncé et la règle d'offre. Le MPC calcule les puissances à chaque pas. L'entraînement compare la mise à jour de Bellman régularisée par l'entropie à son équivalent sans entropie. Il sélectionne la température sur des journées de validation et évalue les modèles sur des graines distinctes. Les poids et les résultats sont enregistrés dans `results/soft_q/`. Le notebook [soft_q_results.ipynb](notebooks/soft_q_results.ipynb) présente la comparaison.
-
 ### Entraîner l'agent PPO
 
 ```bash
@@ -162,7 +136,7 @@ flexpark/
 │   │   └── imitation.py
 │   └── baselines/
 │       ├── heuristics.py
-│       ├── mpc.py          contrôle prédictif avec contrats
+│       ├── mpc.py          (à venir)
 │       └── oracle_milp.py  (à venir)
 ├── scripts/
 │   ├── evaluate.py
@@ -202,7 +176,7 @@ C'est le monde simulé, construit **autour** d'EV2Gym sans modifier son code (wr
 | Fichier | Rôle |
 |---|---|
 | `heuristics.py` | Les heuristiques d'EV2Gym (AFAP, AFAP-cible, ALAP), via un adaptateur, et PriceAware (charge quand c'est bon marché, fait du V2G quand c'est cher) |
-| `mpc.py` | Contrôle prédictif avec offres de contrat et départs incertains |
+| `mpc.py` | Contrôle prédictif (à venir) |
 | `oracle_milp.py` | Solution parfaite avec Gurobi, qui connaît l'avenir (à venir) |
 
 ### `flexpark/agents/` : l'agent RL (à venir)

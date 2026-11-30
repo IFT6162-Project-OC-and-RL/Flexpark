@@ -70,8 +70,7 @@ def main() -> None:
     try:
         for policy in policies:
             runs = [run_episode(env, policy, s) for s in range(args.eval_episodes)]
-            mean = {k: float(np.mean([r[k] for r in runs if r[k] is not None]))
-                    for k in runs[0] if any(r[k] is not None for r in runs)}
+            mean = {k: float(np.mean([r[k] for r in runs])) for k in runs[0]}
             summary[policy.name] = mean
             print(f"{policy.name:28s} J = {mean['J']:7.2f} € | pénalité {mean['penalty']:5.2f} | "
                   f"offres {mean['offered']:4.1f}  acceptés {mean['accepted']:4.1f}/{mean['n_evs']:4.1f} | "

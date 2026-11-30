@@ -16,7 +16,6 @@ setuptools<81      # EV2Gym utilise pkg_resources, retiré de setuptools 81+
 # FlexPark (le projet lui-même, pour que les scripts trouvent le paquet)
 -e .
 pyyaml
-scipy
 pytest
 
 # Apprentissage (scripts/train.py) et notebook

@@ -271,7 +271,6 @@ class FlexParkEnv(gym.Env):
                 "contract": ev.flex_contract.name,
                 "e_guaranteed": float(ev.flex_e_guaranteed),
                 "e_departure": float(ev.current_capacity),
-                "satisfaction": float(ev.get_user_satisfaction()),
                 "missing_kwh": float(missing), "penalty": float(self.penalty * missing),
                 "declared_departure": int(ev.flex_declared_departure),
                 "true_departure": int(ev.time_of_departure),

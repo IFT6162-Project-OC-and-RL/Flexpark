@@ -6,7 +6,7 @@ from math import ceil, sqrt
 import numpy as np
 from scipy.optimize import Bounds, LinearConstraint, milp
 from scipy.sparse import coo_matrix
-from flexpark.baselines.contract_mpc import ContractMPC as ContractMPC, departure_weights as departure_weights
+
 from flexpark.envir.drivers import acceptance_probability
 from flexpark.envir.safety import _MARGIN
 
