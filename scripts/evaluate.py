@@ -1,9 +1,5 @@
-#    python scripts/evaluate.py                 # 10 journees
-#    python scripts/evaluate.py --episodes 30
-
-# chaque politique joue les journées de graines 0, 1, ..., n−1 
-
-#Indicateur principal :  J = Σ_t (r_t − λ U_t)   (profit net de l'opérateur, €)
+# Évalue les heuristiques sur les mêmes graines et agrège les bilans par épisode.
+# Le profit net est J = Σ_t (r_t − λ U_t), en euros.
 
 
 import argparse

@@ -1,19 +1,5 @@
-"""Compare toutes les méthodes sur les mêmes journées : heuristiques, MPC, oracle, PPO.
-
-Usage (env conda `flexpark`) :
-    python scripts/evaluate_methods.py --config configs/public_10.yaml --episodes 30 \\
-        --ppo results/models/ppo_sb3_public_10_700000_seed0 \\
-        --ppo-horizon results/models/ppo_h_public_10_700000_seed0
-
-Chaque méthode joue les journées de graines 0..n−1 (les mêmes que scripts/evaluate.py) :
-mêmes VE, mêmes prix, mêmes conducteurs. On mesure, par journée, J et ses termes,
-l'énergie manquante, le V2G, la surcharge et le TEMPS DE DÉCISION moyen par pas.
-
-Méthodes : AFAP, PriceAware, MPC (départ annoncé), Oracle (avenir connu, offre « none »
-seulement), PPO (observation de base) et PPO-horizon, si leurs dossiers sont donnés.
-
-Sortie : results/methods_<config>_<offer>.json  →  lu par notebooks/analysis_methods.ipynb
-"""
+"""Compare heuristiques, MPC, oracle et PPO sur les mêmes graines d'évaluation.
+Enregistre les bilans par épisode et le temps moyen de décision."""
 
 from __future__ import annotations
 
@@ -72,16 +58,21 @@ def build_methods(args) -> list[tuple[str, object]]:
 
 
 class ForceOffer:
-    """L'agent choisit les puissances ; l'offre est imposée comme pour les autres méthodes."""
+    """L'agent choisit les puissances ; l'offre est imposée (none/all), décidée par la règle 26 (rule26),
+    ou laissée à l'agent (learned)."""
 
     def __init__(self, inner, offer):
-        if offer not in ("none", "all", "learned"):
+        if offer not in ("none", "all", "learned", "rule26"):
             raise ValueError("Unknown offer mode")
         self.inner, self.offer, self.name = inner, offer, inner.name
+        self.offer_log: list[dict] = []
 
     def act(self, env):
         a = np.array(self.inner.act(env), dtype=float)
-        if self.offer != "learned":
+        if self.offer == "rule26":
+            from flexpark.baselines.offer_rule import rule26_offers
+            a[:env.n_ports] = rule26_offers(env, log=self.offer_log)
+        elif self.offer != "learned":
             a[:env.n_ports] = 1.0 if self.offer == "all" else -1.0
         return a
 
@@ -91,7 +82,8 @@ def main() -> None:
     parser.add_argument("--config", default=ROOT / "configs" / "public_10.yaml")
     parser.add_argument("--drivers", default=ROOT / "configs" / "drivers.yaml")
     parser.add_argument("--episodes", type=int, default=30)
-    parser.add_argument("--offer", choices=["none", "all", "learned"], default="none")
+    parser.add_argument("--offer", choices=["none", "all", "learned", "rule26"], default="none",
+                        help="rule26 : offrir seulement si δπE_req < V (règle 26 de la proposition)")
     parser.add_argument("--ppo", default=None, help="dossier d'un modèle PPO (observation de base)")
     parser.add_argument("--ppo-horizon", default=None, help="dossier d'un modèle PPO-horizon")
     parser.add_argument("--horizon", type=int, default=48, help="horizon du MPC (pas de 15 min)")
@@ -124,6 +116,8 @@ def main() -> None:
                 days.append(day)
             ms = 1000 * timed.seconds / max(timed.calls, 1)
             results["methods"][label] = {"days": days, "ms_per_decision": ms}
+            if getattr(policy, "offer_log", None):          # règle 26 : valeur V, coût δπE_req et décision par VE
+                results["methods"][label]["rule26_log"] = policy.offer_log
             J = [d["J"] for d in days]
             se = np.std(J, ddof=1) / np.sqrt(len(J)) if len(J) > 1 else 0.0
             print(f"{label:12s} J = {np.mean(J):7.2f} ± {se:4.2f} € | "

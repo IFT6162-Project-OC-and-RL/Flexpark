@@ -1,4 +1,4 @@
-#python scripts/train.py --timesteps 50000
+# Entraîne PPO sur le profit net et évalue le modèle sur des épisodes appariés.
 
 import argparse
 import json

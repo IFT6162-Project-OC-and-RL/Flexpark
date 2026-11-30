@@ -28,3 +28,7 @@ gurobipy
 
 # Solveur PL/MILP utilisé par MPC et contrôleur clairvoyant
 scipy>=1.9
+
+# Analyse et figures du pipeline
+matplotlib
+pandas

@@ -1,5 +1,5 @@
 <svg id="schema-anim" viewBox="0 0 1000 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="schema-t">
-<title id="schema-t">Le réseau alimente un transformateur de 40 kW qui dessert dix bornes bidirectionnelles ; les véhicules sous contrat flexible renvoient de l'énergie au réseau (V2G).</title>
+<title id="schema-t">Le réseau alimente un transformateur de 200 kW qui dessert cinquante bornes bidirectionnelles ; les véhicules sous contrat flexible renvoient de l'énergie au réseau (V2G).</title>
 <style>
 #schema-anim text{font-family:Inter,"Segoe UI",Arial,sans-serif;fill:#15222c}
 #schema-anim .mut{fill:#5b6b78}
@@ -48,7 +48,7 @@
 <rect x="240" y="96" width="96" height="22" rx="6" fill="#15222c"/>
 <path class="bolt" d="M276 140 L266 162 L284 162 L272 186" fill="none" stroke="#b8620f" stroke-width="3" stroke-linejoin="round"/>
 <text x="288" y="226" font-size="15" font-weight="600" text-anchor="middle">Transformateur</text>
-<text x="288" y="246" font-size="14" text-anchor="middle" style="font-family:ui-monospace,Menlo,monospace">±40 kW</text>
+<text x="288" y="246" font-size="14" text-anchor="middle" style="font-family:ui-monospace,Menlo,monospace">±200 kW</text>
 <path d="M336 128 L972 128" stroke="#9fb0ba" stroke-width="3" fill="none"/>
 <path d="M336 128 L972 128" stroke="#0b7f86" stroke-width="3" fill="none" class="flow"/>
 <rect x="370" y="128" width="4" height="62" fill="#15222c"/>
@@ -153,5 +153,5 @@
 <rect x="917" y="237" width="34" height="5" fill="#0b7f86" class="fill" style="animation-delay:-2.7s"/></g><text class="mut free" x="936" y="272" font-size="13" text-anchor="middle">libre</text>
 <rect x="560" y="30" width="16" height="4" fill="#0b7f86"/><text x="582" y="37" font-size="14" class="mut">charge</text>
 <rect x="660" y="30" width="16" height="4" fill="#b8620f"/><text x="682" y="37" font-size="14" class="mut">décharge V2G (contrat flexible)</text>
-<text x="660" y="318" font-size="15" font-weight="600" text-anchor="middle">10 bornes bidirectionnelles</text>
+<text x="660" y="318" font-size="15" font-weight="600" text-anchor="middle">50 bornes bidirectionnelles (10 représentées)</text>
 </svg>

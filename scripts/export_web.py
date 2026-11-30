@@ -1,31 +1,5 @@
-"""Exporte les VRAIES simulations FlexPark pour le site web animé (web/).
-
-Usage (depuis flexpark/, env conda `flexpark`) :
-    python scripts/export_web.py --model results/models/ppo_sb3_public_10_700000_seed0 \
-        --model-horizon results/models/ppo_h_public_10_700000_seed0
-
-Ce que fait le script
----------------------
-1. Il simule des ÉPISODES indépendants sans chevauchement (par défaut 28 jours à partir du lundi
-   6 mars 2023) : les prix sont ceux du marché néerlandais ce jour-là, les
-   arrivées suivent la distribution de semaine ou de week-end d'EV2Gym.
-   La graine d'un jour = son numéro : mêmes voitures pour toutes les politiques.
-2. Il rejoue les politiques AFAP, ALAP, PriceAware, MPC, Oracle (offre « none »
-   seulement), PPO et PPO-horizon (si --model-horizon) × offre (personne / tous)
-   × erreur sur le départ annoncé (0 / 30 / 60 min), avec δ = 15 %.
-   - les 28 épisodes : bilan par épisode (pas un bilan calendaire continu) ;
-   - les 7 premiers : trace COMPLÈTE pas à pas et véhicule par véhicule
-     (énergie et puissance de chaque VE à chaque pas), pour l'animation.
-3. Pour la question du rabais, δ = 5 % et 10 % sur les 7 premiers jours.
-4. Il calcule des vérifications sur toutes ces simulations, et recoupe J avec
-   scripts/evaluate.py (un autre code) sur quelques jours.
-
-Chaque trace contient aussi le BILAN CUMULÉ pas à pas, terme par terme (paiement,
-réseau, usure, pénalité) : la page l'affiche en direct pendant la lecture.
-
-Sortie : web/data/results.js (une variable JS lue par web/index.html).
-Durée : environ 15 à 20 minutes (le MPC et l'oracle résolvent un programme linéaire à chaque pas).
-"""
+"""Exporte les bilans, traces et ablations de simulations appariées pour le site web.
+Les épisodes sont indépendants, sans chevauchement, et validés avant écriture."""
 
 from __future__ import annotations
 
@@ -37,42 +11,28 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import yaml
-from stable_baselines3 import PPO
 
 from evaluate import run_episode
 from flexpark.experiment import provenance
-from flexpark.agents.sb3_horizon import SB3HorizonPolicy
 from flexpark.baselines.heuristics import ALAP, AFAP, PriceAware
 from flexpark.baselines.mpc import MPC
 from flexpark.baselines.oracle_milp import Oracle
 from flexpark.envir.contracts import flexible_contract
 from flexpark.envir.drivers import DepartureParams
 from flexpark.envir.flexpark_env import FlexParkEnv
-from train import SB3Policy
+from evaluate_methods import ForceOffer
+
+# Compatibilité avec les anciens imports ; une seule implémentation.
+OfferOverride = ForceOffer
 
 ROOT = Path(__file__).resolve().parents[1]
 
 POLICIES = ["AFAP", "ALAP", "PriceAware", "MPC", "Oracle", "PPO", "PPO-horizon"]
 NONE_ONLY = {"Oracle"}           # l'oracle n'est défini qu'avec l'offre à personne
-OFFERS = ["none", "all", "learned"]
+OFFERS = ["none", "all", "rule26", "learned"]   # rule26 : offrir seulement si rentable (règle 26)
 NOISES = [0, 30, 60]
 MAIN_DISCOUNT = 0.15
 EXTRA_DISCOUNTS = [0.05, 0.10]
-
-
-class OfferOverride:
-    """PPO pour les puissances ; offre imposée (personne / tous) pour comparer à armes égales."""
-
-    def __init__(self, inner, offer: str):
-        if offer not in OFFERS:
-            raise ValueError("Unknown offer mode")
-        self.inner, self.offer = inner, offer
-
-    def act(self, env):
-        action = np.array(self.inner.act(env), dtype=float)
-        if self.offer != "learned":
-            action[:env.n_ports] = 1.0 if self.offer == "all" else -1.0
-        return action
 
 
 def make_policy(name: str, offer: str, model, model_h=None):
@@ -81,14 +41,18 @@ def make_policy(name: str, offer: str, model, model_h=None):
     if name == "Oracle":
         return Oracle("none")
     if name == "PPO-horizon":
-        return OfferOverride(SB3HorizonPolicy(model_h), offer)
+        from flexpark.agents.sb3_horizon import SB3HorizonPolicy
+        return ForceOffer(SB3HorizonPolicy(model_h), offer)
     if name == "AFAP":
         return AFAP(offer)
     if name == "ALAP":
         return ALAP(offer)                      # voit le départ ANNONCÉ
     if name == "PriceAware":
         return PriceAware(offer)
-    return OfferOverride(SB3Policy(model), offer)
+    if name != "PPO" or model is None:
+        raise ValueError(f"Unknown or unavailable policy: {name}")
+    from train import SB3Policy
+    return ForceOffer(SB3Policy(model), offer)
 
 
 def key(policy, offer, discount, noise) -> str:
@@ -120,6 +84,8 @@ def play_day(env, policy, date, seed, checks, full: bool) -> dict:
     cum_terms = {"payment": [], "grid": [], "wear": [], "penalty": []}   # bilan cumulé, pour la page
     totals = {"payment": 0.0, "grid": 0.0, "wear": 0.0, "penalty": 0.0}
     j, ev_profit_exact, signature = 0.0, 0.0, []
+    log_start = len(getattr(policy, "offer_log", []))
+    failures_start = getattr(policy, "solver_failures", 0)
     done, t = False, 0
 
     while not done:
@@ -167,6 +133,9 @@ def play_day(env, policy, date, seed, checks, full: bool) -> dict:
     checks["max_ev_sum_gap"] = max(checks["max_ev_sum_gap"], abs(ev_profit_exact - j))
     vs = sorted(vehicles.values(), key=lambda v: v["id"])
     out = {
+        "seed": seed, "date": date.isoformat(),
+        "solver_failures": getattr(policy, "solver_failures", 0) - failures_start,
+        "offered": sum(bool(v.get("offered")) for v in vs),
         "J": round(j, 3), **{k: round(v, 3) for k, v in totals.items()},
         "missing_kwh": round(sum(v.get("missing_kwh", 0) for v in vs), 3),
         "discount_paid": round(sum(v.get("discount", 0) for v in vs), 3),
@@ -174,6 +143,9 @@ def play_day(env, policy, date, seed, checks, full: bool) -> dict:
         "accepted": sum(v.get("contract") == "c" for v in vs), "n_evs": len(vs),
         "_signature": sorted(signature),
     }
+    if getattr(policy, "offer_log", None):
+        out["rule26_log"] = [dict(entry, value=entry["value"] if np.isfinite(entry["value"]) else None)
+                             for entry in policy.offer_log[log_start:]]
     if full:
         out["trace"] = {"power": power, "cumJ": cum_j, "cum": cum_terms, "E": E, "P": P, "vehicles": vs}
     return out
@@ -191,9 +163,9 @@ def learning_curve(run_dir: Path, points: int = 300) -> dict | None:
             "episodes": int(len(mon))}
 
 
-def main() -> None:
+def main(argv=None) -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--model", required=True, help="dossier results/models/ppo_sb3_...")
+    parser.add_argument("--model", default=None, help="dossier results/models/ppo_sb3_...")
     parser.add_argument("--model-horizon", default=None, help="dossier results/models/ppo_h_... (facultatif)")
     parser.add_argument("--config", default=ROOT / "configs" / "public_10.yaml")
     parser.add_argument("--drivers", default=ROOT / "configs" / "drivers.yaml")
@@ -201,18 +173,27 @@ def main() -> None:
     parser.add_argument("--days", type=int, default=28, help="épisodes indépendants sans chevauchement")
     parser.add_argument("--anim-days", type=int, default=7, help="jours avec trace complète (animation)")
     parser.add_argument("--out", default=ROOT / "web" / "data" / "results.js")
-    args = parser.parse_args()
+    parser.add_argument("--policies", nargs="+", choices=POLICIES, default=None)
+    parser.add_argument("--ablations", nargs="*", choices=["no_v2g", "full_guarantee"], default=[])
+    args = parser.parse_args(argv)
     if args.days <= 0 or args.anim_days <= 0:
         parser.error("--days must be positive and --anim-days positive")
 
-    run_dir = Path(args.model)
-    model = PPO.load(run_dir / "model.zip")
-    model_h = PPO.load(Path(args.model_horizon) / "model.zip") if args.model_horizon else None
-    policies = [p for p in POLICIES if p != "PPO-horizon" or model_h is not None]
+    run_dir = Path(args.model) if args.model else None
+    model = model_h = None
+    if run_dir or args.model_horizon:
+        from stable_baselines3 import PPO
+        model = PPO.load(run_dir / "model.zip") if run_dir else None
+        model_h = PPO.load(Path(args.model_horizon) / "model.zip") if args.model_horizon else None
+    available = [p for p in POLICIES if (p != "PPO" or model is not None)
+                 and (p != "PPO-horizon" or model_h is not None)]
+    policies = args.policies or available
+    if any(p not in available for p in policies):
+        parser.error("PPO policies require their corresponding model")
     env = FlexParkEnv(args.config, args.drivers)
     cfg = env.ev2gym.config
     start = dt.datetime.strptime(args.start, "%Y-%m-%d").replace(hour=cfg["hour"], minute=cfg["minute"])
-    # Independent, non-overlapping windows; not a continuous weekly/monthly ledger.
+    # Fenêtres indépendantes sans chevauchement ; aucun bilan calendaire continu.
     spacing_days = int(np.ceil(env.simulation_length * env.dt_hours / 24))
     dates = [start + dt.timedelta(days=d * spacing_days) for d in range(args.days)]
     n_anim = min(args.anim_days, args.days)
@@ -264,6 +245,9 @@ def main() -> None:
                 ref = run_episode(env, make_policy(pol, "none", model, model_h), seed=d)["J"]
                 mine = summary[key(pol, "none", MAIN_DISCOUNT, 30)][d]["J"]
                 cross.append({"policy": pol, "day": d, "evaluate_py": round(ref, 3), "export": round(mine, 3)})
+        from ablations import run_ablations
+        ablations = run_ablations(env, policies, model, model_h, dates, args.ablations,
+                                  summary, signatures, checks)
     finally:
         env.close()
 
@@ -272,7 +256,7 @@ def main() -> None:
             **provenance(args.config, args.drivers, env),
             "independent_episodes": True, "start_spacing_days": spacing_days,
             "generated": dt.datetime.now().isoformat(timespec="minutes"),
-            "config": Path(args.config).name, "model": run_dir.name,
+            "config": Path(args.config).name, "model": run_dir.name if run_dir else None,
             "model_horizon": Path(args.model_horizon).name if args.model_horizon else None,
             "days": args.days, "anim_days": n_anim, "T": env.simulation_length,
             "timescale_min": env.timescale, "start_hour": cfg["hour"], "n_ports": env.n_ports,
@@ -282,20 +266,23 @@ def main() -> None:
             "discount": MAIN_DISCOUNT, "discounts": sorted(EXTRA_DISCOUNTS + [MAIN_DISCOUNT]),
             "trained_on": ({"discount": yaml.safe_load((run_dir / "drivers.yaml").read_text())["contract"]["discount"],
                             "noise": yaml.safe_load((run_dir / "drivers.yaml").read_text())["departure"]["std_minutes"]}
-                           if (run_dir / "drivers.yaml").exists() else None),
-            "training_metadata": json.loads((run_dir / "metadata.json").read_text()) if (run_dir / "metadata.json").exists() else None,
+                           if run_dir and (run_dir / "drivers.yaml").exists() else None),
+            "training_metadata": json.loads((run_dir / "metadata.json").read_text()) if run_dir and (run_dir / "metadata.json").exists() else None,
         },
         "days": days_meta,
         "summary": summary,
         "traces": traces,
-        "learning": learning_curve(run_dir),
+        "learning": learning_curve(run_dir) if run_dir else None,
+        "ablations": ablations,
         "learning_h": learning_curve(Path(args.model_horizon)) if args.model_horizon else None,
         "checks": {**{k: (round(v, 9) if isinstance(v, float) else v) for k, v in checks.items()},
                    "cross_check_evaluate_py": cross},
     }
+    from ablations import validate_checks
+    validate_checks(data["checks"])
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text("window.FLEXPARK = " + json.dumps(data, separators=(",", ":"), default=_to_json) + ";\n",
+    out.write_text("window.FLEXPARK = " + json.dumps(data, separators=(",", ":"), default=_to_json, allow_nan=False) + ";\n",
                    encoding="utf-8")
     print(f"\nÉcrit {out} ({out.stat().st_size / 1e6:.1f} Mo), {checks['episodes']} épisodes simulés.")
     print("Vérifications :", json.dumps(data["checks"], indent=1, ensure_ascii=False, default=_to_json)[:1500])

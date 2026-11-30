@@ -1,0 +1,151 @@
+{
+  "completed_utc": "2026-11-29T15:32:09.248518+00:00",
+  "config": "/home/herman/Documents/PHD concordia and MILA/Courses/Fall 2026/Apprentissage par renforcement, commande optimale (Reinforcement Learning, Optimal Control)/flexpark/configs/public_50.yaml",
+  "days": 28,
+  "ablations": [
+    "no_v2g",
+    "full_guarantee"
+  ],
+  "models": [
+    "/home/herman/Documents/PHD concordia and MILA/Courses/Fall 2026/Apprentissage par renforcement, commande optimale (Reinforcement Learning, Optimal Control)/flexpark/results/models/ppo_sb3_v2_public_50_700000_seed0",
+    "/home/herman/Documents/PHD concordia and MILA/Courses/Fall 2026/Apprentissage par renforcement, commande optimale (Reinforcement Learning, Optimal Control)/flexpark/results/models/ppo_h_v2_public_50_700000_seed0"
+  ],
+  "checks": {
+    "max_reward_gap": 0.0,
+    "max_overload_kw": 0.0,
+    "v2g_without_contract_kwh": 0.0,
+    "max_ev_sum_gap": 0.0,
+    "same_drivers_all_policies": true,
+    "episodes": 2688,
+    "cross_check_evaluate_py": [
+      {
+        "policy": "AFAP",
+        "day": 0,
+        "evaluate_py": 143.199,
+        "export": 143.199
+      },
+      {
+        "policy": "AFAP",
+        "day": 1,
+        "evaluate_py": 145.638,
+        "export": 145.638
+      },
+      {
+        "policy": "AFAP",
+        "day": 2,
+        "evaluate_py": 199.057,
+        "export": 199.057
+      },
+      {
+        "policy": "ALAP",
+        "day": 0,
+        "evaluate_py": 81.594,
+        "export": 81.594
+      },
+      {
+        "policy": "ALAP",
+        "day": 1,
+        "evaluate_py": 102.024,
+        "export": 102.024
+      },
+      {
+        "policy": "ALAP",
+        "day": 2,
+        "evaluate_py": 117.014,
+        "export": 117.014
+      },
+      {
+        "policy": "PriceAware",
+        "day": 0,
+        "evaluate_py": 140.91,
+        "export": 140.91
+      },
+      {
+        "policy": "PriceAware",
+        "day": 1,
+        "evaluate_py": 139.424,
+        "export": 139.424
+      },
+      {
+        "policy": "PriceAware",
+        "day": 2,
+        "evaluate_py": 168.228,
+        "export": 168.228
+      },
+      {
+        "policy": "MPC",
+        "day": 0,
+        "evaluate_py": 156.262,
+        "export": 156.262
+      },
+      {
+        "policy": "MPC",
+        "day": 1,
+        "evaluate_py": 156.976,
+        "export": 156.976
+      },
+      {
+        "policy": "MPC",
+        "day": 2,
+        "evaluate_py": 202.313,
+        "export": 202.313
+      },
+      {
+        "policy": "Oracle",
+        "day": 0,
+        "evaluate_py": 157.954,
+        "export": 157.954
+      },
+      {
+        "policy": "Oracle",
+        "day": 1,
+        "evaluate_py": 157.247,
+        "export": 157.247
+      },
+      {
+        "policy": "Oracle",
+        "day": 2,
+        "evaluate_py": 206.485,
+        "export": 206.485
+      },
+      {
+        "policy": "PPO",
+        "day": 0,
+        "evaluate_py": 76.171,
+        "export": 76.171
+      },
+      {
+        "policy": "PPO",
+        "day": 1,
+        "evaluate_py": 96.267,
+        "export": 96.267
+      },
+      {
+        "policy": "PPO",
+        "day": 2,
+        "evaluate_py": 142.699,
+        "export": 142.699
+      },
+      {
+        "policy": "PPO-horizon",
+        "day": 0,
+        "evaluate_py": 133.999,
+        "export": 133.999
+      },
+      {
+        "policy": "PPO-horizon",
+        "day": 1,
+        "evaluate_py": 118.333,
+        "export": 118.333
+      },
+      {
+        "policy": "PPO-horizon",
+        "day": 2,
+        "evaluate_py": 161.138,
+        "export": 161.138
+      }
+    ]
+  },
+  "source_sha256": "a4905ea54dba13a4ac1708ab2be24ba409f2a326a16b1b1437bf6deb703ab2cb",
+  "results_sha256": "ab549cba4ab8f120db7f5146017d8c723d447d96c8a35e816c6b74fb04a755cd"
+}

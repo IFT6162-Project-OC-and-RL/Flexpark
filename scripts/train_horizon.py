@@ -1,15 +1,5 @@
-"""Entraîne PPO avec l'observation « horizon de prix » (FlexParkEnvHorizon).
-
-Usage (env conda `flexpark`) :
-    python scripts/train_horizon.py --config configs/public_10.yaml --timesteps 700000
-
-Identique à scripts/train.py (mêmes réglages de PPO, même récompense r_t − λ·U_t),
-SAUF l'observation : 12 h de prix futurs + un indicateur d'urgence par VE.
-Ainsi, une différence de résultat vient de l'information donnée à l'agent.
-
-Sortie : results/models/ppo_h_<config>_<pas>_seed<graine>/
-         model.zip, monitor.monitor.csv, evaluation.json, configs utilisées.
-"""
+"""Entraîne PPO avec un horizon de prix et un indicateur d'urgence par véhicule.
+Les paramètres d'apprentissage sont identiques à ceux de train.py."""
 
 from __future__ import annotations
 
