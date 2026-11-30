@@ -39,7 +39,8 @@
   <script defer src="static/js/index.js"></script>
   <style>
     .teaser img,.demo-shot img{width:100%;height:auto;border-radius:8px;border:1px solid #e2e8f0}
-    .demo-frame{display:block;width:100%;height:2400px;border:0;border-radius:8px;background:#edf1f3}
+    .demo-wide{width:100%;padding:0 8px}
+    .demo-frame{display:block;width:100%;height:2000px;border:0;border-radius:8px;background:#edf1f3}
     .results-carousel .item img{width:100%;height:auto}
     .kfig{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:1.2rem 0}
     .kfig div{border-top:3px solid #0b7f86;padding-top:6px;text-align:left}
@@ -54,8 +55,10 @@
   </style>
   <script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']] }, chtml: { scale: 0.95 } };</script>
   <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
+  <link rel="stylesheet" href="static/css/research.css">
 </head>
 <body>
+  <a class="skip-link" href="#main-content">Aller au contenu</a>
   <a class="lang-switch" href="index.html" hreflang="en" lang="en" onclick="this.href='index.html'+location.hash">English</a>
 
   <button class="scroll-to-top" onclick="scrollToTop()" title="Remonter en haut" aria-label="Remonter en haut">
@@ -76,7 +79,7 @@
               <span class="author-block"><a>Abdelghafour Rahmouni</a><sup>*</sup></span>
             </div>
             <div class="is-size-5 publication-authors">
-              <span class="author-block">Université de Montréal<br>Projet de recherche, 2026</span>
+              <span class="author-block">Université de Montréal<br>Projet : IFT 6162 : Apprentissage par renforcement, commande optimale (Reinforcement Learning, Optimal Control)</span>
               <span class="eql-cntrb"><small><br><sup>*</sup>Contribution égale</small></span>
             </div>
 
@@ -93,25 +96,20 @@
                     <span class="icon"><i class="fas fa-file-pdf"></i></span><span>Proposition (PDF)</span>
                   </a>
                 </span>
-                <!-- À AJOUTER : lien vers le dépôt GitHub
+               
                 <span class="link-block">
-                  <a href="https://github.com/UTILISATEUR/flexpark" target="_blank" class="external-link button is-normal is-rounded is-dark">
+                  <a href="https://github.com/IFT6162-Project-OC-and-RL/Flexpark" target="_blank" class="external-link button is-normal is-rounded is-dark">
                     <span class="icon"><i class="fab fa-github"></i></span><span>Code</span>
                   </a>
                 </span>
-                -->
+                
                 <span class="link-block">
                   <a href="#resultats" class="external-link button is-normal is-rounded is-dark">
                     <span class="icon"><i class="fas fa-chart-bar"></i></span>
                     <span>Résultats</span>
                   </a>
                 </span>
-                <span class="link-block">
-                  <a href="#BibTeX" class="external-link button is-normal is-rounded is-dark">
-                    <span class="icon"><i class="fas fa-quote-right"></i></span>
-                    <span>BibTeX</span>
-                  </a>
-                </span>
+               
               </div>
             </div>
           </div>
@@ -136,40 +134,32 @@
     <div class="columns is-centered has-text-centered">
       <div class="column is-four-fifths">
         <h2 class="title is-3">Résumé</h2>
-        <p class="notification is-info is-light" id="campaign-meta">Chargement de la campagne…</p>
         <div class="content has-text-justified">
           <p>
-            Les parkings publics équipés de bornes bidirectionnelles peuvent acheter l'électricité quand elle est bon marché et la revendre
-            quand elle est chère. Encore faut-il que les conducteurs acceptent de céder cette flexibilité, et qu'on puisse l'exploiter malgré
-            des heures de départ mal annoncées et un transformateur limité. La campagne compare les politiques disponibles sur le même parking et les mêmes épisodes. Les paramètres et les résultats ci-dessous proviennent automatiquement des simulations validées.
+            La recharge bidirectionnelle des véhicules électriques permet aux opérateurs de parkings d’adapter la consommation aux prix
+            de l’électricité et de restituer de l’énergie au réseau (V2G). Cette flexibilité appartient toutefois aux conducteurs :
+            son exploitation suppose leur consentement et une compensation. FlexPark étend le simulateur EV2Gym pour étudier une question
+            économique centrale : <b>à quels conducteurs proposer un rabais en échange de leur flexibilité, et comment exploiter celle-ci de façon rentable ?</b>
           </p>
-          <p>Les comparaisons mesurent le profit net, le coût du contrat et la sensibilité aux départs incertains. Les ablations retirent un mécanisme à la fois.</p>
-          <p><b>Résultat principal.</b> Aux prix réels de 2023, la commande prédictive (MPC) obtient <b><span id="k-mpc-pct">…</span></b> du profit d'un contrôleur clairvoyant.
-          Le contrat flexible n'est pas rentable : le V2G ne compense ni le rabais ni l'usure de la batterie, et l'offrir à tous coûte <span id="k-all-mpc">…</span> par épisode au MPC.
-          La règle (26) évite cette perte en n'offrant presque jamais. Les agents PPO restent sous les heuristiques simples ; l'information sur l'horizon réduit nettement l'écart.</p>
+          <p>
+            Nous introduisons un contrat volontaire qui associe une réduction du tarif de recharge à l’autorisation du V2G et à une garantie
+            réduite sur l’énergie demandée. Le modèle intègre l’acceptation probabiliste du conducteur, l’incertitude sur les départs annoncés,
+            l’usure des batteries et les pénalités pour l’énergie promise mais non livrée. L’opérateur doit choisir les offres et les puissances
+            de recharge afin de maximiser son profit net, sous les contraintes physiques des batteries, des bornes et du transformateur.
+            Nous étudions ce problème de décision séquentielle par apprentissage par renforcement (PPO) et commande prédictive (MPC),
+            et évaluons une règle d’offre fondée sur la valeur estimée de la flexibilité.
+          </p>
+          <p>
+            Les politiques sont comparées sur les mêmes épisodes simulés, avec des prix réels de l’électricité de 2023, des heuristiques
+            de recharge et un contrôleur clairvoyant comme références. Dans ce scénario, le MPC atteint <b><span id="k-mpc-pct">…</span></b>
+            du profit du contrôleur clairvoyant. Proposer le contrat à tous réduit son profit de <span id="k-all-mpc">…</span> par épisode :
+            les gains du V2G ne compensent pas le rabais et l’usure. Ces résultats soulignent la nécessité de distinguer
+            la flexibilité techniquement disponible de celle qu’il est économiquement pertinent d’acheter.
+          </p>
         </div>
         <div class="kfig" id="campaign-tiles"></div>
       </div>
     </div>
-  </div>
-</section>
-
-<!-- Proposition : Motivation, Problème, Pourquoi remodéliser ? -->
-<section class="section">
-  <div class="container is-max-desktop content proposal">
-    <h2 class="title is-3">Motivation</h2>
-    <p><b>Motivation.</b> Ces dernières années, avec la progression du changement climatique, les véhicules électriques sont déployés à une échelle
-    de plus en plus grande, dans le but d'une transition vers une énergie verte. Aujourd'hui, la recharge de ces véhicules est devenue un marché à part entière.</p>
-    <p><b>Problème.</b> Le déploiement de bornes de recharge exige d'abord une étude de faisabilité qui évalue les bénéfices pour chaque partie au contrat.
-    Sur le plan scientifique, des outils existent pour le simuler. Dans cet esprit, Orfanoudakis et al. [2] proposent EV2Gym, un simulateur de recharge
-    intelligente et d'évaluation des véhicules électriques. Les auteurs montrent que les algorithmes d'apprentissage par renforcement (RL) sont très
-    prometteurs pour résoudre ce problème de recharge tout en garantissant les bénéfices des différentes parties au contrat.</p>
-    <p><b>Pourquoi remodéliser ?</b> Dans EV2Gym, le comportement des usagers est simulé à partir des données réelles d'ElaadNL (arrivée, départ et énergie
-    à l'arrivée tirés de leurs distributions) [1], mais il est <i>exogène</i> : les conducteurs ne réagissent à aucune décision de l'opérateur, les départs sont
-    soit inconnus, soit parfaitement connus de l'agent, et le consentement au V2G est tenu pour acquis. Or la flexibilité appartient au conducteur :
-    l'opérateur doit l'acheter, et elle ne vaut son prix que pour certains conducteurs. Les contraintes sont en outre des pénalités réglées à la main,
-    et l'usure de la batterie est absente de la récompense. Le MDP d'EV2Gym ne peut donc pas répondre à la question économique centrale :
-    <b>à qui offrir un rabais en échange de sa flexibilité ?</b></p>
   </div>
 </section>
 
@@ -239,10 +229,92 @@
     \]</div>
     <p>\(R_{ij}\) : profit tiré du VE ; \(V_{ij}(c)\) : <i>valeur de sa flexibilité</i> (gain du contrat \(c\) par rapport au contrat par défaut \(c_0\)).</p>
 
-    <h3 class="title is-5">Résolution</h3>
-    <p>Ce problème est non linéaire et stochastique ; il peut être formulé comme un MDP (état : VE branchés et prix ; action : offre et puissance ;
-    récompense : le terme entre crochets dans \(J\)) et résolu par un algorithme PPO ou SAC ; à chaque pas, les puissances sont ajustées pour satisfaire
-    les contraintes (10)–(22). Baselines : AFAP, contrat pour tous, MPC.</p>
+    <div id="solution">
+     <h3 class="title is-5">
+      Résolution
+     </h3>
+     <p>
+      Acheter la flexibilité seulement si elle a de la valeur, puis coordonner la recharge sous contraintes physiques. Le contrôleur arbitre entre revenu, coût de l’énergie, usure et énergie non livrée.
+     </p>
+     <div>
+      <article>
+       <h4>
+        Faut-il proposer une offre ?
+       </h4>
+       <p>
+        À l’arrivée, la politique choisit de proposer ou non le contrat. La règle (26) compare le gain planifié de flexibilité, sans rabais, au coût du rabais. Le conducteur reste libre d’accepter.
+       </p>
+      </article>
+      <article>
+       <h4>
+        Quand charger ou décharger ?
+       </h4>
+       <p>
+        Le MPC planifie les puissances des véhicules présents. PPO apprend une politique à partir des observations ; ses commandes passent aussi par la projection de sécurité.
+       </p>
+      </article>
+     </div>
+     <div>
+      <h4>
+       Ce que le MPC résout réellement
+      </h4>
+      <p>
+       À chaque pas de 15 minutes, le contrôleur reconstruit un plan sur les 12 prochaines heures (48 pas, tronqués en fin d’épisode). Les contrats sont fixés pour ce calcul ; le MPC ne résout pas conjointement toute la négociation stochastique.
+      </p>
+      <ol>
+       <li>
+        <strong>
+         Observer
+        </strong>
+        <p>
+         Énergies mesurées, véhicules présents, contrats, départs annoncés et prix connus.
+        </p>
+       </li>
+       <li>
+        <strong>
+         Optimiser
+        </strong>
+        <p>
+         Choisir les puissances de charge et de décharge et les écarts aux garanties.
+        </p>
+       </li>
+       <li>
+        <strong>
+         Appliquer
+        </strong>
+        <p>
+         Exécuter uniquement la première commande, après conversion et sécurité.
+        </p>
+       </li>
+       <li>
+        <strong>
+         Recalculer
+        </strong>
+        <p>
+         Intégrer les nouvelles arrivées et les départs, puis déplacer l’horizon.
+        </p>
+       </li>
+      </ol>
+    
+     </div>
+     <div>
+     
+     </div>
+     <aside>
+      <strong>
+       Pourquoi un horizon glissant ?
+      </strong>
+      <p>
+       Un plan fixe devient obsolète dès qu’un véhicule arrive ou part plus tôt. Réoptimiser adapte les décisions à l’état observé. L’oracle utilise, lui, les vrais départs et les arrivées futures : c’est un comparateur clairvoyant approximatif, pas une borne certifiée.
+      </p>
+     </aside>
+     <a href="#demo">
+      Observer ces arbitrages dans les simulations
+      <span aria-hidden="true">
+       ↗
+      </span>
+     </a>
+    </div>
     <p class="is-size-7"><a href="static/pdfs/proposition.pdf" target="_blank">Proposition originale (PDF)</a></p>
   </div>
 </section>
@@ -260,7 +332,7 @@
     <table>
       <thead><tr><th>Méthode</th><th style="text-align:left">Principe</th></tr></thead>
       <tbody>
-        <tr><td><b>MPC</b></td><td style="text-align:left;white-space:normal">Programme linéaire sur les 12 h suivantes, résolu à chaque pas ; garanties au départ annoncé avec 30 min de marge.</td></tr>
+        <tr><td><b>MPC</b></td><td style="text-align:left;white-space:normal">LP (MILP avec V2G) sur les 12 h suivantes, résolu à chaque pas ; garanties au départ annoncé avec 30 min de marge.</td></tr>
         <tr><td><b>Oracle</b></td><td style="text-align:left;white-space:normal">Le même programme, avec les vrais départs et les véhicules à venir : un comparateur clairvoyant approximatif, pas une borne certifiée.</td></tr>
         <tr><td><b>PPO</b></td><td style="text-align:left;white-space:normal">Agent appris (253 observations, 100 actions : une offre et une puissance par borne), selon le modèle indiqué dans le manifeste de la campagne.</td></tr>
         <tr><td><b>PPO-horizon</b></td><td style="text-align:left;white-space:normal">PPO avec 12 h de prix et l'urgence de chaque véhicule (350 observations).</td></tr>
@@ -378,7 +450,7 @@
     <div class="tab-panel" id="tab-learning" role="tabpanel" hidden>
       <div class="fig-grid cols-1">
         <figure class="fig-card">
-          <a href="static/images/res_learning.png" target="_blank"><img src="static/images/res_learning.png" alt="PPO learning curves" loading="lazy"></a>
+          <a href="static/images/res_learning.png" target="_blank"><img src="static/images/res_learning.png" alt="Courbes d’apprentissage de PPO" loading="lazy"></a>
           <figcaption>Rendement d’entraînement des deux agents PPO (moyenne glissante sur 50 épisodes, 700 k pas, graine 0, δ = 15 %, erreur de 30 min). La courbe monte encore à la fin : un entraînement plus long aiderait probablement.</figcaption>
         </figure>
       </div>
@@ -413,12 +485,30 @@
   </div>
 </section>
 <script>
-  document.querySelectorAll('.results-tabs a[data-tab]').forEach(tab => tab.addEventListener('click', () => {
-    document.querySelectorAll('.results-tabs li').forEach(li => li.classList.remove('is-active'));
-    document.querySelectorAll('.results-tabs a').forEach(a => a.setAttribute('aria-selected', 'false'));
-    document.querySelectorAll('#resultats .tab-panel').forEach(p => p.hidden = p.id !== tab.dataset.tab);
-    tab.parentElement.classList.add('is-active'); tab.setAttribute('aria-selected', 'true');
-  }));
+  const resultTabs = [...document.querySelectorAll('.results-tabs a[data-tab]')];
+  resultTabs.forEach((tab, index) => {
+    tab.tabIndex = tab.getAttribute('aria-selected') === 'true' ? 0 : -1;
+    tab.addEventListener('click', () => {
+      resultTabs.forEach(other => {
+        const selected = other === tab;
+        other.parentElement.classList.toggle('is-active', selected);
+        other.setAttribute('aria-selected', String(selected));
+        other.tabIndex = selected ? 0 : -1;
+      });
+      document.querySelectorAll('#resultats .tab-panel').forEach(panel => panel.hidden = panel.id !== tab.dataset.tab);
+    });
+    tab.addEventListener('keydown', event => {
+      let next = index;
+      if (event.key === 'ArrowRight') next = (index + 1) % resultTabs.length;
+      else if (event.key === 'ArrowLeft') next = (index + resultTabs.length - 1) % resultTabs.length;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = resultTabs.length - 1;
+      else if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      resultTabs[next].click();
+      resultTabs[next].focus();
+    });
+  });
 </script>
 
 <!-- Ce que nous retenons -->
@@ -465,17 +555,17 @@
         bilan pas à pas. Choisissez une journée, l'offre de contrat et l'erreur sur le départ, puis comparez deux méthodes en direct.</p>
       </div>
     </div>
-    <div class="container is-fluid" style="max-width:1320px">
-      <iframe id="demo-frame" class="demo-frame" src="demo.html?embed=1" title="Démo interactive FlexPark" loading="lazy"></iframe>
+    <div class="demo-wide">
+      <iframe id="demo-frame" class="demo-frame" src="demo.html?embed=1&amp;v=layout3col" title="Démo interactive FlexPark" loading="lazy"></iframe>
       <p class="has-text-centered is-size-7" style="margin-top:.5rem">
-        <a href="demo.html" target="_blank">Ouvrir la démo en plein écran</a>
+        <a href="demo.html?v=layout3col" target="_blank">Ouvrir la démo en plein écran</a>
       </p>
     </div>
     <script>
       // La démo intégrée envoie sa hauteur : on ajuste l'iframe pour éviter une double barre de défilement.
       window.addEventListener("message", e => {
         const h = e.data && e.data.flexparkDemoHeight;
-        if (typeof h === "number" && h > 0) document.getElementById("demo-frame").style.height = (h + 8) + "px";
+        if (e.source === document.getElementById("demo-frame").contentWindow && e.origin === location.origin && Number.isFinite(h) && h > 0) document.getElementById("demo-frame").style.height = (h + 8) + "px";
       });
     </script>
   </div>

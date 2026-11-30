@@ -1,0 +1,104 @@
+/* Usability additions within the original academic dashboard theme. */
+.stall:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.replay-guide {
+  margin-top: 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 12px;
+}
+.replay-guide summary { cursor: pointer; font-weight: 600; color: var(--ink); }
+.replay-guide p { padding-top: 10px; max-width: 100ch; }
+.tip { max-width: calc(100vw - 24px); pointer-events: none; }
+@media (max-width: 700px) {
+  .ctrl-set > .ctl:has(.seg) { flex: 1 1 100%; max-width: 100%; }
+  .seg { height: auto; flex-wrap: wrap; }
+  .seg button { min-height: 34px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Twenty detailed port cards; this is a display limit, not a simulation limit. */
+#stalls {
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+}
+#stalls .stall {
+  min-height: 180px;
+  padding: 12px;
+  gap: 8px;
+}
+#stalls .hd { font-size: 12px; }
+#stalls .pw { font-size: 16px; font-weight: 600; }
+#stalls .batt { height: 10px; }
+#stalls .car svg { width: 38px; height: 21px; }
+#stalls .badge, #stalls .dep { font-size: 11px; }
+#parkingScope { line-height: 1.6; }
+@media (max-width: 600px) {
+  #stalls { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  #stalls .stall { padding: 10px; min-height: 175px; }
+}
+
+/* ===== Mise en page pleine largeur : parking | état | courbes ===== */
+html.embed body { padding: 8px 4px 16px; }
+html.embed .wrap { max-width: none; }
+.wrap { max-width: 1800px; }
+
+.main {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(300px, 1fr) minmax(300px, 1fr) minmax(0, 1.5fr);
+  grid-template-areas: "park state charts";
+  align-items: start;
+}
+.col-park   { grid-area: park; }
+.col-state  { grid-area: state; }
+.col-charts { grid-area: charts; }
+.main .col { gap: 14px; }
+
+/* Écran moyen : parking à gauche, courbes puis état à droite */
+@media (max-width: 1280px) {
+  .main {
+    grid-template-columns: minmax(280px, 2fr) minmax(0, 3fr);
+    grid-template-areas: "park charts" "park state";
+  }
+}
+/* Petit écran : tout empilé */
+@media (max-width: 860px) {
+  .main {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "park" "charts" "state";
+  }
+}
+
+/* 20 bornes compactes (remplace les grandes cases) */
+#stalls {
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+  gap: 6px;
+}
+#stalls .stall {
+  min-height: 88px;
+  padding: 6px 7px;
+  gap: 3px;
+}
+#stalls .hd { font-size: 10.5px; }
+#stalls .pw { font-size: 12px; font-weight: 600; }
+#stalls .batt { height: 7px; }
+#stalls .car svg { width: 28px; height: 16px; }
+#stalls .badge, #stalls .dep { font-size: 10px; line-height: 1.25; }
+#stalls .stall .empty { font-size: 11px; }
+#parkingScope { font-size: 11.5px; line-height: 1.4; }
+@media (max-width: 600px) {
+  #stalls { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+  #stalls .stall { padding: 5px; min-height: 80px; }
+}

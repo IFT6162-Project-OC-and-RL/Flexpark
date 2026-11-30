@@ -275,6 +275,7 @@ table.live th{text-transform:none;letter-spacing:0;font-size:12px;white-space:no
 .ctl-day{min-width:170px}
 .ctrl-set>.ctl:first-child{flex-basis:200px}
 </style>
+<link rel="stylesheet" href="static/css/demo-polish.css?v=layout3col">
 </head>
 <body>
 <div class="wrap">
@@ -303,7 +304,7 @@ table.live th{text-transform:none;letter-spacing:0;font-size:12px;white-space:no
     <div class="btns">
       <button id="bReset" class="icon" title="Début de l'épisode" aria-label="Début de l'épisode"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 3h2v10H3zM13 3v10L6 8z" fill="currentColor"/></svg></button>
       <button id="bBack" class="icon" title="Pas précédent" aria-label="Pas précédent"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M11 3v10L4 8z" fill="currentColor"/></svg></button>
-      <button id="bPlay" class="primary">Lire</button>
+      <button id="bPlay" class="primary" aria-pressed="false">Lire</button>
       <button id="bStep" class="icon" title="Pas suivant" aria-label="Pas suivant"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M5 3v10l7-5z" fill="currentColor"/></svg></button>
     </div>
     <label class="scrub"><input id="scrub" type="range" min="0" value="0" aria-label="Pas de temps"><span class="steplbl" id="stepLbl">pas 0</span></label>
@@ -319,15 +320,19 @@ table.live th{text-transform:none;letter-spacing:0;font-size:12px;white-space:no
   </div>
 </div>
 
+<details class="replay-guide"><summary>Comment lire cette expérience ?</summary><p>Choisissez deux politiques, un épisode et les conditions du contrat. Lancez la lecture ou déplacez le curseur temporel. Cliquez sur une borne occupée pour suivre son véhicule et sa garantie d’énergie. Les courbes pâles montrent la trajectoire enregistrée complète ; les courbes pleines suivent la lecture. Les réglages sélectionnent des simulations existantes, sans lancer une nouvelle optimisation.</p></details>
 <!-- ===================== parking + courbes ===================== -->
 <div class="main" style="margin-top:18px">
-  <div class="col">
+  <div class="col col-park">
     <section class="panel" style="display:flex;flex-direction:column;gap:10px">
       <div class="row"><h2>Le parking <span class="note" id="parkPol"></span></h2>
         <span class="note">cliquer une voiture pour la suivre</span></div>
       <div class="plegend"><span><i class="k-ch"></i>charge</span><span><i class="k-dis"></i>décharge (V2G)</span><span><i class="k-idle"></i>à l'arrêt</span><span><i class="k-flex"></i>contrat flexible</span><span><i class="k-batt"></i>énergie / garantie E*</span></div>
-      <div class="stalls" id="stalls"></div>
+      <p class="note" id="parkingScope"></p>
+      <div class="stalls" id="stalls" aria-describedby="parkingScope"></div>
     </section>
+  </div>
+  <div class="col col-state">
     <section class="panel">
       <div class="row"><h2>Le bilan en direct</h2><span class="note" id="liveNote"></span></div>
       <div class="tw"><table class="live" id="live"></table></div>
@@ -341,15 +346,15 @@ table.live th{text-transform:none;letter-spacing:0;font-size:12px;white-space:no
       <div class="kv" id="kvNow"></div>
     </section>
     <section class="panel card" id="card"></section>
+    <section class="panel"><h2 style="margin-bottom:8px">Journal</h2><div class="log" id="log"></div></section>
   </div>
-  <div class="col">
+  <div class="col col-charts">
     <section class="panel"><h3>Prix de l'électricité ce jour-là (€/kWh)</h3><div class="legend" id="lgPrice"></div><svg class="chart" id="cPrice" viewBox="0 0 640 140"></svg></section>
     <section class="panel"><h3>Puissance du parking (kW)</h3><div class="legend" id="lgPow"></div><svg class="chart" id="cPow" viewBox="0 0 640 170"></svg>
       <p class="note">&lt; 0 : décharge vers le réseau (V2G), possible seulement sous contrat. La projection de sécurité garde la puissance entre les limites.</p></section>
     <section class="panel"><h3>Énergie des batteries (kWh), <span id="socPol"></span></h3><div class="legend" id="lgSoc"></div><svg class="chart" id="cSoc" viewBox="0 0 640 170"></svg></section>
     <section class="panel"><h3>Profit net cumulé J (€)</h3><div class="legend" id="lgCum"></div><svg class="chart" id="cCum" viewBox="0 0 640 150"></svg>
       <p class="note">Une marche vers le bas = un véhicule parti sans son énergie garantie : pénalité λ = 1 €/kWh.</p></section>
-    <section class="panel"><h2 style="margin-bottom:8px">Journal</h2><div class="log" id="log"></div></section>
   </div>
 </div>
 
@@ -369,6 +374,8 @@ table.live th{text-transform:none;letter-spacing:0;font-size:12px;white-space:no
 const D = window.FLEXPARK;
 if (!D) { document.getElementById("noData").hidden = false; document.getElementById("app").hidden = true; return; }
 const M = D.meta, T = M.T, NP = M.n_ports, $ = id => document.getElementById(id);
+// Display a fixed subset of ports; all metrics and charts retain the full simulation.
+const VISIBLE_PORTS = Math.min(20, NP);
 const NAMES = { MPC: "MPC (commande prédictive)", Oracle: "Oracle (avenir connu)", "PPO-horizon": "PPO-horizon (appris)",
   PPO: "PPO (appris)", PriceAware: "PriceAware", AFAP: "AFAP (EV2Gym)", ALAP: "ALAP (EV2Gym)" };
 const ORDER = ["MPC", "Oracle", "PPO-horizon", "PPO", "PriceAware", "AFAP", "ALAP"].filter(p => (M.policies || []).includes(p));
@@ -408,7 +415,7 @@ for (let d = 0; d < M.anim_days; d++) $("day").add(new Option(fmtDate(dayDate(d)
 $("noise").innerHTML = M.noises.map(n => `<button data-v="${n}" class="${n === S.noise ? "on" : ""}">${n} min</button>`).join("");
 $("scrub").max = T - 1;
 const segBind = (id, fn) => $(id).querySelectorAll("button").forEach(b => b.onclick = () => {
-  $(id).querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); fn(b.dataset.v); });
+  $(id).querySelectorAll("button").forEach(x => (x.classList.toggle("on", x === b), x.setAttribute("aria-pressed", String(x === b)))); fn(b.dataset.v); });
 if (M.offers.includes("rule26")) {
   const button = document.createElement("button"); button.dataset.v = "rule26";
   button.textContent = "Si rentable (règle 26)"; $("offer").appendChild(button);
@@ -417,6 +424,7 @@ if (M.offers.includes("learned")) {
   const button = document.createElement("button"); button.dataset.v = "learned";
   button.textContent = "Choisie par l'agent"; $("offer").appendChild(button);
 }
+document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', String(b.classList.contains('on'))));
 segBind("offer", v => { S.offer = v; S.sel = null; refresh(); });
 segBind("noise", v => { S.noise = +v; S.sel = null; refresh(); });
 // méthodes disponibles pour l'offre choisie (l'oracle n'existe qu'avec l'offre à personne)
@@ -436,8 +444,8 @@ $("day").onchange = () => { stop(); S.day = +$("day").value; S.cur = 0; S.sel = 
 
 // ---------- lecture ----------
 function tick() { if (S.cur >= T - 1) { stop(); return; } S.cur++; renderFrame(); }
-function play() { if (S.cur >= T - 1) S.cur = 0; $("bPlay").textContent = "Pause"; $("bPlay").classList.add("on"); timer = setInterval(tick, +$("speed").value); }
-function stop() { clearInterval(timer); timer = null; $("bPlay").textContent = "Lire"; $("bPlay").classList.remove("on"); }
+function play() { if (S.cur >= T - 1) S.cur = 0; $("bPlay").textContent = "Pause"; $("bPlay").classList.add("on"); $("bPlay").setAttribute("aria-pressed", "true"); timer = setInterval(tick, +$("speed").value); }
+function stop() { clearInterval(timer); timer = null; $("bPlay").textContent = "Lire"; $("bPlay").classList.remove("on"); $("bPlay").setAttribute("aria-pressed", "false"); }
 $("bPlay").onclick = () => timer ? stop() : play();
 $("bStep").onclick = () => { stop(); tick(); };
 $("bBack").onclick = () => { stop(); S.cur = Math.max(0, S.cur - 1); renderFrame(); };
@@ -449,9 +457,12 @@ $("speed").onchange = () => { if (timer) { stop(); play(); } };
 const carSvg = c => `<svg width="30" height="16" viewBox="0 0 30 16" aria-hidden="true"><path d="M3 11 L5 5 Q6 3 9 3 L20 3 Q23 3 25 6 L28 9 L28 12 L3 12 Z" fill="${c}"/><circle cx="9" cy="12.5" r="2.6" fill="var(--ink)"/><circle cx="22" cy="12.5" r="2.6" fill="var(--ink)"/></svg>`;
 function renderStalls() {
   const A = tr(S.A), t = S.cur, box = $("stalls"), dense = box.classList.contains("dense");
-  if (box.children.length !== NP) { box.innerHTML = ""; for (let i = 0; i < NP; i++) { const d = document.createElement("div"); d.className = "stall"; d.onclick = () => { const v = occupant(S.cur, i, tr(S.A)); if (v) { S.sel = v.id; renderFrame(); } }; box.appendChild(d); } lastIds = []; }
-  for (let i = 0; i < NP; i++) {
+  if (box.children.length !== VISIBLE_PORTS) { box.innerHTML = ""; for (let i = 0; i < VISIBLE_PORTS; i++) { const d = document.createElement("div"); d.className = "stall"; d.tabIndex = 0; d.setAttribute("role", "button"); d.onkeydown = event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); d.click(); } }; d.onclick = () => { const v = occupant(S.cur, i, tr(S.A)); if (v) { S.sel = v.id; renderFrame(); } }; box.appendChild(d); } lastIds = []; }
+  for (let i = 0; i < VISIBLE_PORTS; i++) {
     const d = box.children[i], v = occupant(t, i, A);
+    d.tabIndex = v ? 0 : -1;
+    d.setAttribute("aria-label", v ? `Borne ${i + 1}, véhicule ${v.id}, ${fx(A.E[i][t])} kWh. Suivre ce véhicule` : `Borne ${i + 1}, libre`);
+    d.setAttribute("aria-pressed", String(!!v && S.sel === v.id));
     if (!v && dense) { d.className = "stall"; d.title = `Borne ${i + 1} : libre`; d.innerHTML = `<span class="num">${i + 1}</span>`; lastIds[i] = null; continue; }
     if (!v) { d.className = "stall"; d.innerHTML = `<div class="hd"><span>Borne ${i + 1}</span><span>libre</span></div><div class="empty">—</div>`; lastIds[i] = null; continue; }
     const e = A.E[i][t], p = A.P[i][t] ?? 0;
@@ -559,7 +570,7 @@ function bindChart(id) {
     const c = charts[id]; if (!c) return; const t = stepAt(e);
     const rows = c.series.filter(s => s.name && s.v[t] != null).map(s => `<div><span class="sw" style="background:${s.c}"></span>${s.name} : ${fx(s.v[t], c.opts.dec ?? 1)} ${c.opts.unit}</div>`);
     tip.innerHTML = `<b>${fmtT(t)}</b>${rows.join("")}`; tip.hidden = false;
-    tip.style.left = Math.min(innerWidth - 220, e.clientX + 14) + "px"; tip.style.top = (e.clientY + 14) + "px";
+    tip.style.left = Math.max(8, Math.min(innerWidth - tip.offsetWidth - 8, e.clientX + 14)) + "px"; tip.style.top = Math.max(8, Math.min(innerHeight - tip.offsetHeight - 8, e.clientY + 14)) + "px";
   });
   svg.addEventListener("pointerleave", () => tip.hidden = true);
   svg.addEventListener("pointerdown", e => { stop(); S.cur = stepAt(e); renderFrame(); });
@@ -617,7 +628,7 @@ function renderLive() {
 function renderFrame() {
   S.cur = clamp(S.cur, 0, T - 1);
   $("clock").textContent = fmtT(S.cur); $("dateLbl").textContent = fmtDate(dayDate(S.day, S.cur));
-  $("scrub").value = S.cur; $("stepLbl").textContent = `${S.cur} / ${T - 1}`;
+  $("scrub").value = S.cur; $("scrub").setAttribute("aria-valuetext", fmtT(S.cur)); $("stepLbl").textContent = `${S.cur} / ${T - 1}`;
   renderStalls(); renderGauge(); renderLive(); renderCard(); renderLog(); renderCharts();
 }
 
@@ -651,7 +662,8 @@ function renderTiles() {
   $("tiles").innerHTML = tiles.map(([b, s]) => `<div class="tile"><b>${b}</b><span>${s}</span></div>`).join("");
 }
 function refresh() { syncPolicies(); renderFrame(); renderSameDay(); }
-$("stalls").classList.toggle("dense", NP > 20);
+$("stalls").classList.remove("dense");
+$("parkingScope").textContent = `Vue agrandie : bornes 1 à ${VISIBLE_PORTS} sur ${NP}. Les courbes, le transformateur et les résultats portent sur les ${NP} bornes de la simulation.`;
 $("nPorts").textContent = NP; $("trLim").textContent = fx(M.tr_limit_kw, 0);
 renderTiles();
 S.cur = 40; refresh();
@@ -660,7 +672,7 @@ S.cur = 40; refresh();
 if (window.parent !== window) {
   const sendHeight = () => window.parent.postMessage(
     { flexparkDemoHeight: Math.ceil(document.body.getBoundingClientRect().height) }, "*");
-  new ResizeObserver(sendHeight).observe(document.body);
+  new ResizeObserver(sendHeight).observe(document.querySelector(".wrap"));
   window.addEventListener("load", sendHeight);
 }
 })();

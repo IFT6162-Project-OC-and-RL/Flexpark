@@ -39,7 +39,8 @@
   <script defer src="static/js/index.js"></script>
   <style>
     .teaser img,.demo-shot img{width:100%;height:auto;border-radius:8px;border:1px solid #e2e8f0}
-    .demo-frame{display:block;width:100%;height:2400px;border:0;border-radius:8px;background:#edf1f3}
+    .demo-wide{width:100%;padding:0 8px}
+    .demo-frame{display:block;width:100%;height:2000px;border:0;border-radius:8px;background:#edf1f3}
     .results-carousel .item img{width:100%;height:auto}
     .kfig{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:1.2rem 0}
     .kfig div{border-top:3px solid #0b7f86;padding-top:6px;text-align:left}
@@ -54,8 +55,10 @@
   </style>
   <script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']] }, chtml: { scale: 0.95 } };</script>
   <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
+  <link rel="stylesheet" href="static/css/research.css">
 </head>
 <body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
   <a class="lang-switch" href="fr.html" hreflang="fr" lang="fr" onclick="this.href='fr.html'+location.hash">Français</a>
 
   <button class="scroll-to-top" onclick="scrollToTop()" title="Back to top" aria-label="Back to top">
@@ -76,7 +79,7 @@
               <span class="author-block"><a>Abdelghafour Rahmouni</a><sup>*</sup></span>
             </div>
             <div class="is-size-5 publication-authors">
-              <span class="author-block">Université de Montréal<br>Research project, 2026</span>
+              <span class="author-block">Université de Montréal<br>Project: IFT 6162: Apprentissage par renforcement, commande optimale (Reinforcement Learning, Optimal Control)</span>
               <span class="eql-cntrb"><small><br><sup>*</sup>Equal contribution</small></span>
             </div>
 
@@ -93,25 +96,20 @@
                     <span class="icon"><i class="fas fa-file-pdf"></i></span><span>Proposal (PDF)</span>
                   </a>
                 </span>
-                <!-- TO ADD: link to the GitHub repository
+               
                 <span class="link-block">
-                  <a href="https://github.com/USER/flexpark" target="_blank" class="external-link button is-normal is-rounded is-dark">
+                  <a href="https://github.com/IFT6162-Project-OC-and-RL/Flexpark" target="_blank" class="external-link button is-normal is-rounded is-dark">
                     <span class="icon"><i class="fab fa-github"></i></span><span>Code</span>
                   </a>
                 </span>
-                -->
+                
                 <span class="link-block">
                   <a href="#resultats" class="external-link button is-normal is-rounded is-dark">
                     <span class="icon"><i class="fas fa-chart-bar"></i></span>
                     <span>Results</span>
                   </a>
                 </span>
-                <span class="link-block">
-                  <a href="#BibTeX" class="external-link button is-normal is-rounded is-dark">
-                    <span class="icon"><i class="fas fa-quote-right"></i></span>
-                    <span>BibTeX</span>
-                  </a>
-                </span>
+               
               </div>
             </div>
           </div>
@@ -138,37 +136,29 @@
         <h2 class="title is-3">Abstract</h2>
         <div class="content has-text-justified">
           <p>
-            Public car parks with bidirectional chargers can buy electricity when it is cheap and sell it back when it is expensive.
-            This only works if drivers agree to give up that flexibility, and if it can be exploited despite badly announced departure times
-            and a limited transformer. The campaign compares the available policies on the same car park and the same episodes. The parameters
-            and results below come automatically from the validated simulations.
+            Bidirectional electric vehicle charging allows car park operators to adapt electricity consumption to prices and return energy
+            to the grid through vehicle-to-grid (V2G) operation. However, this flexibility belongs to drivers: using it requires their consent
+            and compensation. FlexPark extends the EV2Gym simulator to investigate a central economic question:
+            <b>which drivers should be offered a discount in exchange for their flexibility, and how can that flexibility be used profitably?</b>
           </p>
-          <p>The comparisons measure net profit, the cost of the contract and the sensitivity to uncertain departures. The ablations remove one mechanism at a time.</p>
-          <p><b>Main result.</b> At real 2023 prices, model predictive control (MPC) earns <b><span id="k-mpc-pct">…</span></b> of the profit of a clairvoyant controller.
-          The flexible contract does not pay off: V2G covers neither the discount nor battery wear, and offering it to everyone costs the MPC <span id="k-all-mpc">…</span> per episode.
-          Rule (26) avoids this loss by almost never offering. The PPO agents stay below the simple heuristics; information about the price horizon narrows the gap considerably.</p>
+          <p>
+            We introduce a voluntary contract that exchanges a charging discount for permission to use V2G and a reduced guarantee on
+            requested energy. The model accounts for probabilistic driver acceptance, uncertainty in announced departure times, battery wear,
+            and penalties for promised but undelivered energy. The operator chooses contract offers and charging powers to maximize net profit
+            subject to battery, charger and transformer constraints. We study this sequential decision problem using reinforcement learning
+            (PPO) and model predictive control (MPC), and evaluate an offer rule based on the estimated value of flexibility.
+          </p>
+          <p>
+            Policies are compared on the same simulated episodes using real 2023 electricity prices, with charging heuristics and a clairvoyant
+            controller as benchmarks. In this scenario, MPC achieves <b><span id="k-mpc-pct">…</span></b> of the clairvoyant controller’s profit.
+            Offering the contract to every driver reduces its profit by <span id="k-all-mpc">…</span> per episode: V2G gains do not offset
+            the discount and battery wear. These findings highlight the need to distinguish technically available flexibility from
+            flexibility that is economically worth purchasing.
+          </p>
         </div>
         <div class="kfig" id="campaign-tiles"></div>
       </div>
     </div>
-  </div>
-</section>
-
-<!-- Proposal: Motivation, Problem, Why remodel? -->
-<section class="section">
-  <div class="container is-max-desktop content proposal">
-    <h2 class="title is-3">Motivation</h2>
-    <p><b>Motivation.</b> In recent years, as climate change progresses, electric vehicles have been deployed on an increasingly large scale,
-    with the goal of shifting towards green energy. Today, charging these vehicles has become a market in its own right.</p>
-    <p><b>Problem.</b> Deploying charging stations first requires a feasibility study that assesses the benefits for every contracting party.
-    On the scientific side, tools exist to simulate this. In this spirit, Orfanoudakis et al. [2] proposes EV2Gym, a simulator for smart charging
-    and evaluation of electric vehicles. The authors show that reinforcement learning (RL) algorithms are very promising for solving this charging
-    problem while guaranteeing the benefits of the different contracting parties.</p>
-    <p><b>Why remodel?</b> In EV2Gym, user behavior is simulated from real ElaadNL data (arrival, departure and energy at arrival sampled from their
-    distributions) [1], but it is <i>exogenous</i>: drivers do not react to any operator decision, departures are either unknown or perfectly known to the agent,
-    and consent to V2G is taken for granted. Yet flexibility belongs to the driver: the operator has to buy it, and it is only worth the price for some drivers.
-    Constraints are also hand-tuned penalties, and battery wear is left out of the reward. EV2Gym's MDP therefore cannot answer the central economic question:
-    <b>whom should we offer a discount in exchange for their flexibility?</b></p>
   </div>
 </section>
 
@@ -237,10 +227,92 @@
     \]</div>
     <p>\(R_{ij}\): profit from the EV; \(V_{ij}(c)\): <i>value of its flexibility</i> (gain of contract \(c\) over the default \(c_0\)).</p>
 
-    <h3 class="title is-5">Solution</h3>
-    <p>This problem is non-linear, stochastic and it can be formulated as an MDP (state: plugged-in EVs and prices; action: bid and power;
-    reward: the term within the square brackets in \(J\)) and solved using a PPO or SAC algorithm; at each step, the power values are adjusted
-    to satisfy constraints (10)–(22). Baseline: AFAP, contract-for-all, MPC.</p>
+    <div id="solution">
+     <h3 class="title is-5">
+      Solution
+     </h3>
+     <p>
+      Buy flexibility only when it has value, then coordinate charging within physical limits. The controller balances revenue, electricity cost, battery wear and undelivered energy.
+     </p>
+     <div>
+      <article>
+       <h4>
+        Should we make an offer?
+       </h4>
+       <p>
+        At arrival, the offer policy decides whether to propose a contract. Rule (26) compares the planned value of flexibility, before discount, with the discount cost. The driver can accept or refuse.
+       </p>
+      </article>
+      <article>
+       <h4>
+        When should we charge or discharge?
+       </h4>
+       <p>
+        MPC plans power for the vehicles currently connected. PPO learns a policy from observations; its commands also pass through the safety projection.
+       </p>
+      </article>
+     </div>
+     <div>
+      <h4>
+       What the MPC actually solves
+      </h4>
+      <p>
+       Every 15 minutes, the controller rebuilds a plan over the next 12 hours (48 steps, shortened at the end of the episode). Contracts are fixed for this calculation; MPC does not jointly solve the entire stochastic negotiation problem.
+      </p>
+      <ol>
+       <li>
+        <strong>
+         Observe
+        </strong>
+        <p>
+         Measured energy, connected vehicles, contracts, announced departures and known prices.
+        </p>
+       </li>
+       <li>
+        <strong>
+         Optimize
+        </strong>
+        <p>
+         Choose charging and discharging powers and shortfalls against energy guarantees.
+        </p>
+       </li>
+       <li>
+        <strong>
+         Apply
+        </strong>
+        <p>
+         Execute only the first command, after conversion and safety projection.
+        </p>
+       </li>
+       <li>
+        <strong>
+         Replan
+        </strong>
+        <p>
+         Update arrivals and departures, then move the planning horizon forward.
+        </p>
+       </li>
+      </ol>
+    
+     </div>
+     <div>
+     
+     </div>
+     <aside>
+      <strong>
+       Why a receding horizon?
+      </strong>
+      <p>
+       A fixed plan becomes outdated when a vehicle arrives or leaves early. Reoptimization adapts decisions to the observed state. The oracle instead uses true departures and future arrivals: it is an approximate clairvoyant comparator, not a certified bound.
+      </p>
+     </aside>
+     <a href="#demo">
+      Explore these trade-offs in the recorded simulations
+      <span aria-hidden="true">
+       ↗
+      </span>
+     </a>
+    </div>
     <p class="is-size-7"><a href="static/pdfs/proposition.pdf" target="_blank">Original proposal (PDF)</a></p>
   </div>
 </section>
@@ -258,7 +330,7 @@
     <table>
       <thead><tr><th>Method</th><th style="text-align:left">Principle</th></tr></thead>
       <tbody>
-        <tr><td><b>MPC</b></td><td style="text-align:left;white-space:normal">Linear program over the next 12 h, solved at every step; guarantees at the announced departure with a 30-min margin.</td></tr>
+        <tr><td><b>MPC</b></td><td style="text-align:left;white-space:normal">LP (MILP when V2G is enabled) over the next 12 h, solved at every step; guarantees at the announced departure with a 30-min margin.</td></tr>
         <tr><td><b>Oracle</b></td><td style="text-align:left;white-space:normal">The same program, with the true departures and future vehicles: an approximate clairvoyant benchmark, not a certified bound.</td></tr>
         <tr><td><b>PPO</b></td><td style="text-align:left;white-space:normal">Learned agent (253 observations, 100 actions: one offer and one power per charger), using the model listed in the campaign manifest.</td></tr>
         <tr><td><b>PPO-horizon</b></td><td style="text-align:left;white-space:normal">PPO with 12 h of prices and the urgency of each vehicle (350 observations).</td></tr>
@@ -411,12 +483,30 @@
   </div>
 </section>
 <script>
-  document.querySelectorAll('.results-tabs a[data-tab]').forEach(tab => tab.addEventListener('click', () => {
-    document.querySelectorAll('.results-tabs li').forEach(li => li.classList.remove('is-active'));
-    document.querySelectorAll('.results-tabs a').forEach(a => a.setAttribute('aria-selected', 'false'));
-    document.querySelectorAll('#resultats .tab-panel').forEach(p => p.hidden = p.id !== tab.dataset.tab);
-    tab.parentElement.classList.add('is-active'); tab.setAttribute('aria-selected', 'true');
-  }));
+  const resultTabs = [...document.querySelectorAll('.results-tabs a[data-tab]')];
+  resultTabs.forEach((tab, index) => {
+    tab.tabIndex = tab.getAttribute('aria-selected') === 'true' ? 0 : -1;
+    tab.addEventListener('click', () => {
+      resultTabs.forEach(other => {
+        const selected = other === tab;
+        other.parentElement.classList.toggle('is-active', selected);
+        other.setAttribute('aria-selected', String(selected));
+        other.tabIndex = selected ? 0 : -1;
+      });
+      document.querySelectorAll('#resultats .tab-panel').forEach(panel => panel.hidden = panel.id !== tab.dataset.tab);
+    });
+    tab.addEventListener('keydown', event => {
+      let next = index;
+      if (event.key === 'ArrowRight') next = (index + 1) % resultTabs.length;
+      else if (event.key === 'ArrowLeft') next = (index + resultTabs.length - 1) % resultTabs.length;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = resultTabs.length - 1;
+      else if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      resultTabs[next].click();
+      resultTabs[next].focus();
+    });
+  });
 </script>
 
 <!-- Takeaways -->
@@ -464,17 +554,17 @@
         <i>The demo is in French.</i></p>
       </div>
     </div>
-    <div class="container is-fluid" style="max-width:1320px">
-      <iframe id="demo-frame" class="demo-frame" src="demo.html?embed=1" title="FlexPark interactive demo" loading="lazy"></iframe>
+    <div class="demo-wide">
+      <iframe id="demo-frame" class="demo-frame" src="demo.html?embed=1&amp;v=layout3col" title="FlexPark interactive demo" loading="lazy"></iframe>
       <p class="has-text-centered is-size-7" style="margin-top:.5rem">
-        <a href="demo.html" target="_blank">Open the demo full screen</a>
+        <a href="demo.html?v=layout3col" target="_blank">Open the demo full screen</a>
       </p>
     </div>
     <script>
       // The embedded demo sends its height: resize the iframe to avoid a double scrollbar.
       window.addEventListener("message", e => {
         const h = e.data && e.data.flexparkDemoHeight;
-        if (typeof h === "number" && h > 0) document.getElementById("demo-frame").style.height = (h + 8) + "px";
+        if (e.source === document.getElementById("demo-frame").contentWindow && e.origin === location.origin && Number.isFinite(h) && h > 0) document.getElementById("demo-frame").style.height = (h + 8) + "px";
       });
     </script>
   </div>

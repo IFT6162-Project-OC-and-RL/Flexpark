@@ -1,0 +1,66 @@
+/* Additions to the original academic template; keep its typography and palette. */
+.skip-link {
+  position: fixed;
+  top: -100px;
+  left: 16px;
+  z-index: 1100;
+  padding: 12px;
+  background: #fff;
+  color: var(--primary-color);
+}
+.skip-link:focus { top: 12px; }
+#solution { margin-top: 2rem; }
+#solution h4 { margin-top: 1.5rem; }
+#solution aside { margin: 1.5rem 0; }
+#solution .eq { margin: 1.2rem 0; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Balanced figure sizing within the academic layout. */
+.teaser > .container.is-max-desktop {
+  width: calc(100% - 3rem);
+  max-width: 1100px;
+}
+.teaser .hero-body { padding: 1.5rem 0 2rem; }
+.results-tabs-section { padding: 3rem 0; }
+.results-tabs-section > .container {
+  width: calc(100% - 3rem);
+  max-width: 1280px !important;
+}
+.results-tabs-section .fig-grid {
+  gap: 1.5rem;
+  margin-top: 1.5rem;
+}
+.results-tabs-section .fig-grid.cols-3,
+.results-tabs-section .fig-grid.cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.results-tabs-section .fig-grid.cols-1 {
+  max-width: 1050px;
+  margin-inline: auto;
+}
+.results-tabs-section .fig-card > a { padding: .75rem; }
+.results-tabs-section .fig-card img {
+  width: 100%;
+  height: auto;
+}
+.results-tabs-section .fig-card figcaption {
+  margin-top: .75rem;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+@media (max-width: 768px) {
+  .teaser > .container.is-max-desktop,
+  .results-tabs-section > .container { width: calc(100% - 1.5rem); }
+  .results-tabs-section .fig-grid.cols-3,
+  .results-tabs-section .fig-grid.cols-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .results-tabs-section .fig-card > a { padding: .5rem; }
+  .results-tabs-section .fig-card figcaption { font-size: .95rem; }
+}
