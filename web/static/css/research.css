@@ -64,3 +64,47 @@
   .results-tabs-section .fig-card > a { padding: .5rem; }
   .results-tabs-section .fig-card figcaption { font-size: .95rem; }
 }
+.project-subtitle { margin: -.5rem 0 1rem; color: #4a5568; }
+
+:root[data-theme="dark"] {
+  --primary-color: #93c5fd;
+  --primary-hover: #bfdbfe;
+  --text-primary: var(--theme-text);
+  --text-secondary: #b3c0d1;
+  --text-light: #95a8bd;
+  --background-primary: var(--theme-surface);
+  --background-secondary: #151f30;
+  --background-accent: var(--theme-tint);
+  --border-color: var(--theme-line);
+}
+[data-theme="dark"] :is(a, .tabs a:hover) { color: var(--primary-color); }
+[data-theme="dark"] a:hover { color: var(--primary-hover); }
+[data-theme="dark"] .hero.is-light,
+[data-theme="dark"] .hero.is-light :is(.title, .subtitle) { color: var(--text-primary); }
+[data-theme="dark"] .hero.is-light a:not(.button) { color: var(--primary-color); }
+[data-theme="dark"] .hero.is-light a:not(.button):hover { color: var(--primary-hover); }
+[data-theme="dark"] :is(.title, .subtitle, .content h1, .content h2, .content h3, .content h4,
+  .content h5, .content h6, strong, .content table th, .table th) { color: var(--text-primary); }
+[data-theme="dark"] :is(.project-subtitle, .kfig span) { color: var(--text-secondary); }
+[data-theme="dark"] :is(.skip-link, .eq, .content blockquote, .demo-frame, .table,
+  .results-tabs li.is-active a, .fig-card > a, .fig-card > .table-wrap) {
+  background: var(--background-accent);
+  border-color: var(--border-color);
+}
+[data-theme="dark"] .results-tabs-section { background: var(--background-secondary); }
+[data-theme="dark"] .results-tabs li.is-active a { color: var(--text-primary); }
+[data-theme="dark"] .table.is-striped tbody tr:not(.is-selected):nth-child(even) {
+  background: var(--background-secondary);
+}
+[data-theme="dark"] .table.is-hoverable tbody tr:not(.is-selected):hover { background: #293a54; }
+[data-theme="dark"] :is(.table, .content table) :is(td, th) { border-color: var(--border-color); }
+[data-theme="dark"] .table { color: var(--text-primary); }
+[data-theme="dark"] .results-tabs-section .fig-card .table td.pos { color: #86efac; }
+[data-theme="dark"] .results-tabs-section .fig-card .table td.neg { color: #fca5a5; }
+[data-theme="dark"] .button.is-dark { background: var(--theme-control) !important; }
+[data-theme="dark"] .button.is-dark:hover { background: #355078 !important; }
+[data-theme="dark"] .copy-bibtex-btn { background: var(--theme-control); }
+[data-theme="dark"] .copy-bibtex-btn:hover { background: #355078; }
+[data-theme="dark"] .copy-bibtex-btn.copied { background: #166534; }
+[data-theme="dark"] .scroll-to-top { color: var(--background-primary); }
+[data-theme="dark"] .fig-card img { background: #fff; border-radius: 4px; }

@@ -2,12 +2,15 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
+<script src="static/js/theme.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>FlexPark en direct</title>
 <meta name="description" content="Rejouez les vraies simulations FlexPark : véhicules qui arrivent et repartent, contrats V2G, transformateur, agent PPO face aux règles simples.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <script src="data/results.js"></script>
+<script src="data/replay-2023-03-22.js"></script>
+<script src="data/price-stress.js"></script>
 <script>
 // Mode intégré (iframe dans index.html) : demo.html?embed=1
 if (new URLSearchParams(location.search).has("embed")) {
@@ -276,12 +279,16 @@ table.live th{text-transform:none;letter-spacing:0;font-size:12px;white-space:no
 .ctrl-set>.ctl:first-child{flex-basis:200px}
 </style>
 <link rel="stylesheet" href="static/css/demo-polish.css?v=layout3col">
+<link rel="stylesheet" href="static/css/theme.css">
 </head>
 <body>
 <div class="wrap">
 
 <header class="hero-card">
-  <a href="index.html" class="note standalone" style="color:var(--accent);font-weight:600">← Page du projet</a>
+  <div class="page-tools standalone">
+    <a href="index.html" class="note">← Page du projet</a>
+    <button type="button" class="theme-toggle" data-theme-toggle aria-pressed="false" hidden>Mode sombre</button>
+  </div>
   <h1 class="standalone">FlexPark : que vaut la flexibilité d'un conducteur ?</h1>
   <p class="lede standalone">Un parking public de <span id="nPorts">10</span> bornes bidirectionnelles et un transformateur de <span id="trLim">40</span> kW. À l'arrivée, l'opérateur peut proposer
   un <b>contrat flexible</b> : rabais de 15 % contre le droit de décharger la batterie (V2G) et une garantie réduite à 80 % de l'énergie demandée.
@@ -395,11 +402,31 @@ const fmtDate = x => `${DOW[(x.getDay() + 6) % 7]} ${x.getDate()}/${String(x.get
 const key = (p, offer, noise, disc = M.discount) => `${p}|${offer}|${offer === "none" ? "-" : disc.toFixed(2)}|${noise}`;
 const has = (p, offer, noise, disc) => !!D.summary[key(p, offer, noise, disc)];
 const pols = (offer = S.offer) => ORDER.filter(p => has(p, offer, S.noise));
+const episodeDays = Array.from({ length: M.anim_days }, (_, day) => day);
+const extraReplay = window.FLEXPARK_EXTRA_REPLAY;
+if (extraReplay?.source_sha256 === M.source_sha256 && extraReplay?.day >= M.anim_days &&
+    D.days[extraReplay.day]?.date === extraReplay.date) {
+  Object.assign(D.traces, extraReplay.traces);
+  episodeDays.push(extraReplay.day);
+}
+const PRICE_STRESS = "price-stress";
+const stressReplay = window.FLEXPARK_PRICE_STRESS;
+if (stressReplay && stressReplay.source_sha256 === M.source_sha256 && stressReplay.archive_generated === M.generated) {
+  D.days[PRICE_STRESS] = stressReplay.day;
+  episodeDays.push(PRICE_STRESS);
+}
 
 // ---------- état ----------
 const S = { A: ORDER.includes("MPC") ? "MPC" : ORDER[0], B: "PriceAware", offer: "none", noise: 30, day: 0, cur: 0, sel: null };
 let timer = null, lastIds = [];
-const tr = p => D.traces[`${key(p, S.offer, S.noise)}|${S.day}`];
+const tr = (p, day = S.day) => {
+  const k = key(p, S.offer, S.noise);
+  return day === PRICE_STRESS ? stressReplay.traces[k] : D.traces[`${k}|${day}`];
+};
+const episodeSummary = p => {
+  const k = key(p, S.offer, S.noise);
+  return S.day === PRICE_STRESS ? stressReplay.summary[k] : D.summary[k]?.[S.day];
+};
 const occupant = (t, i, trace) => trace.vehicles.find(v => v.port === i && v.arr <= t && t <= v.dep) || null;
 
 // ---------- contrôles ----------
@@ -411,7 +438,7 @@ notice.textContent = M.model_convention === "flexpark-corrected-v2"
 document.querySelector("header").append(notice);
 ORDER.forEach(p => { $("polA").add(new Option(NAMES[p], p)); $("polB").add(new Option(NAMES[p], p)); });
 $("polA").value = S.A; $("polB").value = S.B;
-for (let d = 0; d < M.anim_days; d++) $("day").add(new Option(fmtDate(dayDate(d)), d));
+for (const day of episodeDays) $("day").add(new Option(day === PRICE_STRESS ? "Prix d’achat extrêmes" : fmtDate(dayDate(day)), day));
 $("noise").innerHTML = M.noises.map(n => `<button data-v="${n}" class="${n === S.noise ? "on" : ""}">${n} min</button>`).join("");
 $("scrub").max = T - 1;
 const segBind = (id, fn) => $(id).querySelectorAll("button").forEach(b => b.onclick = () => {
@@ -427,20 +454,32 @@ if (M.offers.includes("learned")) {
 document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', String(b.classList.contains('on'))));
 segBind("offer", v => { S.offer = v; S.sel = null; refresh(); });
 segBind("noise", v => { S.noise = +v; S.sel = null; refresh(); });
+function syncDays() {
+  const policies = pols();
+  for (const option of $("day").options) option.disabled = !policies.some(p => tr(p, option.value));
+  if (!policies.some(p => tr(p))) {
+    stop();
+    S.day = Array.from($("day").options).find(option => !option.disabled).value;
+    S.cur = 0;
+    S.sel = null;
+  }
+  $("day").value = S.day;
+}
 // méthodes disponibles pour l'offre choisie (l'oracle n'existe qu'avec l'offre à personne)
 function syncPolicies() {
+  const ok = pols().filter(p => tr(p));
   for (const id of ["polA", "polB"]) for (const o of $(id).options) {
-    o.disabled = !has(o.value, S.offer, S.noise);
-    o.textContent = NAMES[o.value] + (o.disabled ? " (non disponible pour cette offre)" : "");
+    const available = has(o.value, S.offer, S.noise);
+    o.disabled = !ok.includes(o.value);
+    o.textContent = NAMES[o.value] + (!available ? " (non disponible pour cette offre)" : o.disabled ? " (sans trace pour cet épisode)" : "");
   }
-  const ok = pols();
   if (!ok.includes(S.A)) S.A = ok.includes("MPC") ? "MPC" : ok[0];
   if (!ok.includes(S.B)) S.B = ok.includes("PriceAware") ? "PriceAware" : ok[0];
   $("polA").value = S.A; $("polB").value = S.B;
 }
 $("polA").onchange = () => { S.A = $("polA").value; S.sel = null; refresh(); };
 $("polB").onchange = () => { S.B = $("polB").value; refresh(); };
-$("day").onchange = () => { stop(); S.day = +$("day").value; S.cur = 0; S.sel = null; refresh(); };
+$("day").onchange = () => { stop(); S.day = $("day").value; S.cur = 0; S.sel = null; refresh(); };
 
 // ---------- lecture ----------
 function tick() { if (S.cur >= T - 1) { stop(); return; } S.cur++; renderFrame(); }
@@ -555,7 +594,13 @@ function chart(id, series, opts) {
   if (lo < 0 && hi > 0) s += `<line x1="${ML}" x2="${W - 8}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--muted)"/>`;
   for (const se of series) {
     let d = "", pen = false; const upto = se.full ? T : S.cur + 1;
-    for (let t = 0; t < upto && t < se.v.length; t++) { const v = se.v[t]; if (v == null) { pen = false; continue; } d += (pen ? "L" : "M") + X(t).toFixed(1) + " " + Y(v).toFixed(1) + " "; pen = true; }
+    for (let t = 0; t < upto && t < se.v.length; t++) {
+      const v = se.v[t];
+      if (v == null) { pen = false; continue; }
+      const x = X(t).toFixed(1), y = Y(v).toFixed(1);
+      d += pen && se.step ? `H${x}V${y} ` : `${pen ? "L" : "M"}${x} ${y} `;
+      pen = true;
+    }
     s += `<path d="${d}" fill="none" stroke="${se.c}" stroke-width="${se.w || 1.8}" ${se.dash ? `stroke-dasharray="${se.dash}"` : ""} opacity="${se.op ?? 1}"/>`;
   }
   s += `<line x1="${X(S.cur)}" x2="${X(S.cur)}" y1="6" y2="${H - MB}" stroke="var(--ink)" opacity=".5"/>`;
@@ -565,7 +610,11 @@ function chart(id, series, opts) {
 // survol et clic : lire les valeurs, déplacer le curseur
 function bindChart(id) {
   const svg = $(id), tip = $("tip");
-  const stepAt = e => { const r = svg.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width * W; return clamp(Math.round((x - ML) / (W - ML - 8) * (T - 1)), 0, T - 1); };
+  const stepAt = e => {
+    const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W;
+    const step = (x - ML) / (W - ML - 8) * (T - 1);
+    return clamp(charts[id]?.opts.step ? Math.floor(step) : Math.round(step), 0, T - 1);
+  };
   svg.addEventListener("pointermove", e => {
     const c = charts[id]; if (!c) return; const t = stepAt(e);
     const rows = c.series.filter(s => s.name && s.v[t] != null).map(s => `<div><span class="sw" style="background:${s.c}"></span>${s.name} : ${fx(s.v[t], c.opts.dec ?? 1)} ${c.opts.unit}</div>`);
@@ -579,8 +628,13 @@ function bindChart(id) {
 
 function renderCharts() {
   const A = tr(S.A), B = tr(S.B), day = D.days[S.day], same = S.A === S.B;
-  chart("cPrice", [{ v: day.price, c: "var(--muted)", full: true, name: "prix d'achat", w: 2 }], { H: 140, dec: 2, unit: "€/kWh" });
-  $("lgPrice").innerHTML = `<span><i style="background:var(--muted)"></i>prix d'achat = prix de revente (V2G)</span>`;
+  const stress = S.day === PRICE_STRESS;
+  const priceSeries = [{ v: day.price, c: stress ? "var(--accent)" : "var(--muted)", full: true, name: "prix d’achat", w: 2, step: stress }];
+  if (stress) priceSeries.push({ v: day.price_dis, c: "var(--muted)", full: true, name: "prix de revente (V2G)", dash: "4 3" });
+  chart("cPrice", priceSeries, { H: 140, dec: 2, unit: "€/kWh", step: stress });
+  $("lgPrice").innerHTML = stress
+    ? `<span><i style="background:var(--accent)"></i>achat simulé · ${fx(Math.min(...day.price), 2)} / ${fx(Math.max(...day.price), 2)} €/kWh · alternance toutes les ${day.price_interval_minutes} min</span><span><i style="background:var(--muted)"></i>prix de revente d’origine</span>`
+    : `<span><i style="background:var(--muted)"></i>prix d'achat = prix de revente (V2G)</span>`;
   const lim = M.tr_limit_kw;
   chart("cPow", [
     { v: Array(T).fill(lim), c: "var(--over)", full: true, dash: "4 3", w: 1.2 }, { v: Array(T).fill(-lim), c: "var(--over)", full: true, dash: "4 3", w: 1.2 },
@@ -634,11 +688,13 @@ function renderFrame() {
 
 // ---------- même jour, toutes les politiques ----------
 function renderSameDay() {
-  const rows = pols().map(p => ({ p, s: D.summary[key(p, S.offer, S.noise)][S.day] }));
+  const rows = pols().map(p => ({ p, s: episodeSummary(p) })).filter(({ s }) => s);
   const best = Math.max(...rows.map(r => r.s.J));
   $("cmp").innerHTML = `<tr><th>Politique</th><th>Profit net J</th><th>paiement (a)</th><th>réseau (c)−(b)</th><th>usure (d)</th><th>pénalité (e)</th><th>rabais payés</th><th>V2G (kWh)</th><th>manque (kWh)</th><th>contrats</th></tr>` +
     rows.map(({ p, s }) => `<tr class="${p === S.A ? "cur" : ""}"><td><span class="sw" style="background:${pcol(p)}"></span>${NAMES[p]}</td><td class="${s.J === best ? "ok" : ""}">${eur(s.J)}</td><td>${eur(s.payment)}</td><td>${eur(s.grid)}</td><td>${eur(-s.wear)}</td><td>${eur(-s.penalty)}</td><td>${eur(s.discount_paid)}</td><td>${fx(s.v2g_kwh)}</td><td>${fx(s.missing_kwh)}</td><td>${s.accepted} / ${s.n_evs}</td></tr>`).join("");
-  $("sameDayNote").textContent = `${fmtDate(dayDate(S.day))} · offre ${OFFER_LABEL[S.offer]} · erreur ${S.noise} min`;
+  const date = fmtDate(dayDate(S.day));
+  const episode = S.day === PRICE_STRESS ? `Prix d’achat synthétiques · arrivées du ${date}` : date;
+  $("sameDayNote").textContent = `${episode} · offre ${OFFER_LABEL[S.offer]} · erreur ${S.noise} min`;
 }
 
 // ---------- tuiles ----------
@@ -661,7 +717,7 @@ function renderTiles() {
   tiles.push([fx(D.checks.max_overload_kw, 3) + " kW", `de surcharge sur ${D.checks.episodes} épisodes simulés`]);
   $("tiles").innerHTML = tiles.map(([b, s]) => `<div class="tile"><b>${b}</b><span>${s}</span></div>`).join("");
 }
-function refresh() { syncPolicies(); renderFrame(); renderSameDay(); }
+function refresh() { syncDays(); syncPolicies(); renderFrame(); renderSameDay(); }
 $("stalls").classList.remove("dense");
 $("parkingScope").textContent = `Vue agrandie : bornes 1 à ${VISIBLE_PORTS} sur ${NP}. Les courbes, le transformateur et les résultats portent sur les ${NP} bornes de la simulation.`;
 $("nPorts").textContent = NP; $("trLim").textContent = fx(M.tr_limit_kw, 0);

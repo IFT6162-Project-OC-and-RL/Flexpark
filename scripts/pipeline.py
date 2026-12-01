@@ -46,8 +46,10 @@ def write_analysis(data, directory):
         body.append('<tr>' + ''.join(f'<td>{html.escape(str(x))}</td>' for x in
                     [row["policy"], row["variant"], row["offer"], row["n"], f'{row["delta_J"]:+.3f}', se]) + '</tr>')
     (directory / "analysis.html").write_text('''<!doctype html><html lang="fr"><meta charset="utf-8">
-<title>FlexPark - Analyse et ablations</title><style>body{font:16px system-ui;max-width:1100px;margin:40px auto;padding:20px;color:#17324d}table{border-collapse:collapse;width:100%}td,th{padding:9px;border-bottom:1px solid #ddd;text-align:left}th{background:#eaf2f7}</style>
-<a href="../index.html">Retour au projet</a><h1>Analyse et ablations</h1>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../static/js/theme.js"></script><link rel="stylesheet" href="../static/css/theme.css">
+<title>FlexPark - Analyse et ablations</title><style>body{font:16px system-ui;max-width:1100px;margin:40px auto;padding:20px;background:var(--theme-surface);color:var(--theme-text)}a{color:var(--theme-link)}table{border-collapse:collapse;width:100%}td,th{padding:9px;border-bottom:1px solid var(--theme-line);text-align:left}th{background:var(--theme-tint)}</style>
+<div class="page-tools"><a href="../index.html">Retour au projet</a><button type="button" class="theme-toggle" data-theme-toggle aria-pressed="false" hidden>Mode sombre</button></div><h1>Analyse et ablations</h1>
 <p>Différences appariées sur les mêmes graines et dates. ΔJ = variante - référence (€/épisode).
 SE = erreur standard de la différence ; un seul épisode ne permet pas de l'estimer.</p>
 <p>offer_* : référence sans offre. Autres ablations : même politique et même offre, configuration nominale.
@@ -99,6 +101,7 @@ def main(argv=None):
                     model = ROOT / "results/models" / f"{prefix}_v2_{args.config.stem}_{args.timesteps}_seed{args.seed}"
                 models.append(model)
         print("Modèles :", [str(p.relative_to(ROOT)) for p in models], flush=True)
+        from export_price_stress import write_price_stress
         from export_web import main as export
         from make_figures import load_results, main as figures
         with tempfile.TemporaryDirectory(prefix="staging-", dir=root) as temp:
@@ -112,6 +115,7 @@ def main(argv=None):
                 command += ["--model", str(models[0]), "--model-horizon", str(models[1])]
             export(command)
             data = load_results(data_dir / "results.js")
+            write_price_stress(data, data_dir / "price-stress.js", *models)
             write_analysis(data, data_dir)
             figures(["--results", str(data_dir / "results.js"), "--out-dir", str(images)])
             manifest = {"completed_utc": datetime.now(timezone.utc).isoformat(),

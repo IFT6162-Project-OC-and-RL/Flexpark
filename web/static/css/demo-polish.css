@@ -102,3 +102,46 @@ html.embed .wrap { max-width: none; }
   #stalls { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
   #stalls .stall { padding: 5px; min-height: 80px; }
 }
+:root[data-theme="dark"] {
+  --bg: var(--theme-surface);
+  --panel: #172235;
+  --ink: var(--theme-text);
+  --muted: #adbbce;
+  --line: var(--theme-line);
+  --soft: var(--theme-tint);
+  --charge: #67e8f9;
+  --dis: #fdba74;
+  --over: #fca5a5;
+  --good: #86efac;
+  --accent: #93c5fd;
+  --c-ppo: #7bb9ff;
+  --c-priceaware: #fb956e;
+  --c-afap: #5ee9be;
+  --c-alap: #facc66;
+  --c-mpc: #f399c1;
+  --c-oracle: #cbd5e1;
+  --c-ppo-horizon: #a3e635;
+  --stall-charge: #123744;
+  --stall-discharge: #422d27;
+}
+[data-theme="dark"] :is(.ctrl, .seg button.on, select, .k-flex) { background-color: var(--panel); }
+[data-theme="dark"] :is(.ctrl-set, .seg, .gauge, .replay-guide, .panel > .row:first-child,
+  .panel > h2:first-child, .panel > h3:first-child, table.live tr.tot td, tr:hover td) {
+  background: var(--soft);
+}
+[data-theme="dark"] :is(select, td, th, table.live tr.tot td, .log > div, .replay-guide) {
+  border-color: var(--line);
+}
+[data-theme="dark"] button.icon,
+[data-theme="dark"] table.live td:first-child { color: var(--ink); }
+[data-theme="dark"] button.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+[data-theme="dark"] button.primary:hover { background: #bfdbfe; }
+[data-theme="dark"] button.primary.on { background: var(--panel); border-color: var(--accent); color: var(--ink); }
+[data-theme="dark"] .seg button:not(.on) { color: var(--muted); }
+[data-theme="dark"] :is(.k-ch, .stall.occ.st-ch) { background: var(--stall-charge); border-color: #2d6874; }
+[data-theme="dark"] :is(.k-dis, .stall.occ.st-dis) { background: var(--stall-discharge); border-color: #865641; }
+[data-theme="dark"] :is(.k-idle, .stall.occ.st-idle) { background: var(--soft); border-color: var(--line); }
+[data-theme="dark"] #ovTag { background: var(--soft); color: var(--ink); }
+[data-theme="dark"] .log .g { color: var(--good); }
+[data-theme="dark"] .chart text { fill: var(--muted); }
+[data-theme="dark"] .chart line[stroke="var(--line)"] { stroke: var(--line); }
