@@ -27,7 +27,6 @@
 
   <title>FlexPark, page du projet</title>
   <link rel="alternate" hreflang="en" href="index.html">
-  <link rel="icon" type="image/x-icon" href="static/images/favicon.ico">
   <link rel="stylesheet" href="static/css/bulma.min.css">
   <link rel="stylesheet" href="static/css/index.css">
   <link rel="stylesheet" href="static/css/bulma-carousel.min.css">
@@ -162,7 +161,6 @@
             la flexibilité techniquement disponible de celle qu’il est économiquement pertinent d’acheter.
           </p>
         </div>
-        <div class="kfig" id="campaign-tiles"></div>
       </div>
     </div>
   </div>
@@ -419,8 +417,8 @@
       <div class="fig-grid cols-1">
         <figure class="fig-card">
           <div class="table-wrap"><table class="table is-fullwidth is-narrow is-hoverable">
-              <thead><tr><th>Méthode</th><th>Paiement (a)</th><th>Réseau (c)−(b)</th><th>Usure (d)</th><th>Pénalité (e)</th><th>kWh manquants</th><th>kWh V2G</th><th>J</th></tr></thead><tbody id="campaign-breakdown"></tbody></table></div>
-          <figcaption><b>(c)</b> Décomposition du profit par épisode (€, sans offre, erreur de 30 min) : ce que chaque méthode gagne et où elle le perd.</figcaption>
+              <thead><tr class="supra"><th></th><th colspan="4">Composantes de <i>J</i></th><th></th><th></th></tr><tr><th>Méthode</th><th>Paiement (a)</th><th>Réseau (c)−(b)</th><th>Usure (d)</th><th>Pénalité (e)</th><th>kWh manquants ↓</th><th><i>J</i></th></tr></thead><tbody id="campaign-breakdown"></tbody></table></div>
+          <figcaption><b>(c)</b> Décomposition du profit par épisode (€, sans offre, erreur de 30 min) : ce que chaque méthode gagne et où elle le perd. <b>Gras</b> : meilleur, <u>souligné</u> : deuxième (oracle exclu, il voit le futur). Aucune méthode ne décharge sans offre (V2G = 0 kWh).</figcaption>
         </figure>
       </div>
     </div>

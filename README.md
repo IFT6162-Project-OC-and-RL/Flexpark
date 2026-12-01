@@ -4,9 +4,13 @@
 
 Should a car-park operator offer drivers a discount in exchange for the right to use their battery (vehicle-to-grid, V2G)? If so, to whom? FlexPark extends the [EV2Gym](https://github.com/StavrosOrf/EV2Gym) simulator by putting the driver in the loop. When a driver arrives, they accept or refuse a flexibility contract, and they announce a departure time that may be wrong.
 
-- Project page: `web/index.html` (results, ablations, limitations, references)
-- Interactive demo: `web/demo.html`
-- Paired-difference table: `web/data/analysis.html`
+<p align="center">
+  <a href="https://ift6162-project-oc-and-rl.github.io/Flexpark/"><b>🌐 Project page</b></a> ·
+</p>
+
+<p align="center">
+  <img src="web/static/images/schema-anime.svg" alt="FlexPark: a transformer feeds 50 bidirectional chargers; arriving drivers accept or refuse the flexible contract" width="85%">
+</p>
 
 ---
 
@@ -16,7 +20,10 @@ Each 15-minute step, the operator decides two things:
 1. **Offer.** When an EV arrives, the operator chooses between the default contract **c0** (charge to target, no V2G) and the flexible contract **c**. Contract c gives a 15 % discount (δ = 0.15), guarantees only 80 % of the requested energy (ρ = 0.8) and allows V2G. The driver accepts with a logit probability (β0 = −0.5, β_discount = 1.0, β_risk = 0.2, about 50 % acceptance).
 2. **Power.** The operator sets the charging or discharging power of every port, under a ±200 kW transformer limit.
 
-![alt text](proposol/image.png)
+<p align="center">
+  <img src="proposol/image.png" alt="FlexPark decision problem: contract offer and charging power at each 15-minute step" width="85%">
+</p>
+
 ---
 
 ## 2. Installation
@@ -118,7 +125,7 @@ The `--offer` options are `none`, `all`, `rule26` and `learned`. The MPC also ta
 
 ### 3.4 Viewing the results
 
-Open `web/index.html` in a browser, or serve the folder:
+The published version is online at <https://ift6162-project-oc-and-rl.github.io/Flexpark/>. To view a local run, open `web/index.html` in a browser, or serve the folder:
 
 ```bash
 python -m http.server 8000 --directory web

@@ -27,7 +27,6 @@
 
   <title>FlexPark, project page</title>
   <link rel="alternate" hreflang="fr" href="fr.html">
-  <link rel="icon" type="image/x-icon" href="static/images/favicon.ico">
   <link rel="stylesheet" href="static/css/bulma.min.css">
   <link rel="stylesheet" href="static/css/index.css">
   <link rel="stylesheet" href="static/css/bulma-carousel.min.css">
@@ -161,7 +160,6 @@
             flexibility that is economically worth purchasing.
           </p>
         </div>
-        <div class="kfig" id="campaign-tiles"></div>
       </div>
     </div>
   </div>
@@ -417,8 +415,8 @@
       <div class="fig-grid cols-1">
         <figure class="fig-card">
           <div class="table-wrap"><table class="table is-fullwidth is-narrow is-hoverable">
-              <thead><tr><th>Method</th><th>Payment (a)</th><th>Grid (c)−(b)</th><th>Wear (d)</th><th>Penalty (e)</th><th>Missing kWh</th><th>V2G kWh</th><th>J</th></tr></thead><tbody id="campaign-breakdown"></tbody></table></div>
-          <figcaption><b>(c)</b> Profit breakdown per episode (€, no offer, 30-min error): what each method earns and where it loses it.</figcaption>
+              <thead><tr class="supra"><th></th><th colspan="4">Components of <i>J</i></th><th></th><th></th></tr><tr><th>Method</th><th>Payment (a)</th><th>Grid (c)−(b)</th><th>Wear (d)</th><th>Penalty (e)</th><th>Missing kWh ↓</th><th><i>J</i></th></tr></thead><tbody id="campaign-breakdown"></tbody></table></div>
+          <figcaption><b>(c)</b> Profit breakdown per episode (€, no offer, 30-min error): what each method earns and where it loses it. <b>Bold</b>: best, <u>underlined</u>: second best (Oracle excluded, it sees the future). No method discharges without an offer (V2G = 0 kWh).</figcaption>
         </figure>
       </div>
     </div>
