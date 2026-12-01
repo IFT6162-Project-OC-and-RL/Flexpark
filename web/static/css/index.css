@@ -800,3 +800,18 @@ a:focus {
 .results-tabs-section .fig-card .table td.strong { font-weight: 700; }
 .results-tabs-section .ablation-notes { max-width: 1200px; font-size: 1.05rem; }
 @media (max-width: 1023px) { .results-tabs-section .fig-card > a, .results-tabs-section .fig-card > .table-wrap { min-height: 0; } }
+
+/* ---- Tableaux de résultats au style « article » (booktabs) ---- */
+.results-tabs-section .fig-card .table { border-top: 2px solid var(--text-primary); border-bottom: 2px solid var(--text-primary);
+  font-variant-numeric: tabular-nums; }
+.results-tabs-section .fig-card .table td, .results-tabs-section .fig-card .table th { border: none; }
+.results-tabs-section .fig-card .table thead tr:last-child th { border-bottom: 1px solid var(--text-primary); }
+.results-tabs-section .fig-card .table tr.supra th { text-align: center; font-weight: 600; padding-bottom: .2em; }
+.results-tabs-section .fig-card .table tr.supra th[colspan] { border-bottom: 1px solid var(--text-secondary); }
+.results-tabs-section .fig-card .table tr.group td { font-style: italic; color: var(--text-secondary); text-align: left;
+  padding-top: .5em; padding-bottom: .15em; }
+.results-tabs-section .fig-card .table tbody tr.group:not(:first-child) td,
+.results-tabs-section .fig-card .table tbody tr.ref td { border-top: 1px solid var(--text-secondary); }
+.results-tabs-section .fig-card .table tr.ref td { color: #a8a29e; }
+.results-tabs-section .fig-card .table td.best { font-weight: 700; }
+.results-tabs-section .fig-card .table td.second { text-decoration: underline; text-underline-offset: 3px; }
