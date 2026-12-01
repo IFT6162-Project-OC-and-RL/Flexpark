@@ -1,0 +1,38 @@
+:root {
+  color-scheme: light;
+  --theme-control: #1e293b;
+  --theme-control-text: #fff;
+  --theme-surface: #fff;
+  --theme-text: #17324d;
+  --theme-link: #1d4ed8;
+  --theme-line: #ddd;
+  --theme-tint: #eaf2f7;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --theme-control: #293a54;
+  --theme-control-text: #f1f5f9;
+  --theme-surface: #101827;
+  --theme-text: #e2e8f0;
+  --theme-link: #93c5fd;
+  --theme-line: #35445b;
+  --theme-tint: #1c293d;
+}
+
+.theme-toggle {
+  padding: .4rem .9rem;
+  border: 1px solid #64748b;
+  border-radius: 999px;
+  background: var(--theme-control);
+  color: var(--theme-control-text);
+  cursor: pointer;
+  font: 600 .9rem/1.5 system-ui, sans-serif;
+}
+.theme-toggle:hover { border-color: var(--theme-link); }
+.theme-toggle:focus-visible { outline: 2px solid var(--theme-link); outline-offset: 2px; }
+.theme-toggle[hidden] { display: none; }
+
+.page-tools { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
+.project-tools { position: absolute; top: 1rem; right: 1rem; z-index: 1000; }
+.project-tools .lang-switch { position: static; background: var(--theme-control); }

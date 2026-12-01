@@ -71,11 +71,17 @@ def set_day(env: FlexParkEnv, date: dt.datetime) -> None:
     env.ev2gym.sim_starting_date = date
 
 
-def play_day(env, policy, date, seed, checks, full: bool) -> dict:
+def play_day(env, policy, date, seed, checks, full: bool, *, purchase_prices=None) -> dict:
     """Joue une journée. Renvoie son bilan ; avec full=True, aussi la trace par véhicule."""
     set_day(env, date)
     env.reset(seed=seed)
     T, N = env.simulation_length, env.n_ports
+    if purchase_prices is not None:
+        prices = np.asarray(purchase_prices, dtype=float)
+        if prices.shape != (T,) or not np.isfinite(prices).all():
+            raise ValueError("purchase_prices must contain one finite price per time step")
+        # EV2Gym records electricity purchases with a negative sign.
+        env.ev2gym.charge_prices[:] = -prices
     to_kw = 60 / env.timescale
 
     E = [[None] * T for _ in range(N)]          # énergie de chaque port à la fin de chaque pas

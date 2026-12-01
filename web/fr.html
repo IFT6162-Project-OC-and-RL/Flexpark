@@ -2,6 +2,7 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
+  <script src="static/js/theme.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="title" content="FlexPark : un marché de la flexibilité pour la recharge des véhicules électriques - Tcheneghon Motcheyo, Jeribi, Rahmouni">
   <meta name="description" content="Recharge bidirectionnelle (V2G) dans un parking public : contrats flexibles, départs incertains, commande prédictive (MPC) et apprentissage par renforcement (PPO).">
@@ -56,10 +57,14 @@
   <script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']] }, chtml: { scale: 0.95 } };</script>
   <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
   <link rel="stylesheet" href="static/css/research.css">
+  <link rel="stylesheet" href="static/css/theme.css">
 </head>
 <body>
   <a class="skip-link" href="#main-content">Aller au contenu</a>
-  <a class="lang-switch" href="index.html" hreflang="en" lang="en" onclick="this.href='index.html'+location.hash">English</a>
+  <div class="page-tools project-tools">
+    <button type="button" class="theme-toggle" data-theme-toggle aria-pressed="false" hidden>Mode sombre</button>
+    <a class="lang-switch" href="index.html" hreflang="en" lang="en" onclick="this.href='index.html'+location.hash">English</a>
+  </div>
 
   <button class="scroll-to-top" onclick="scrollToTop()" title="Remonter en haut" aria-label="Remonter en haut">
     <i class="fas fa-chevron-up"></i>
@@ -72,7 +77,7 @@
         <div class="columns is-centered">
           <div class="column has-text-centered">
             <h1 class="title is-1 publication-title">FlexPark : un marché de la flexibilité pour la recharge des véhicules électriques</h1>
-            <p class="is-size-4" style="margin:-.5rem 0 1rem;color:#4a5568">Que vaut la flexibilité d'un conducteur ?</p>
+            <p class="is-size-4 project-subtitle">Que vaut la flexibilité d'un conducteur ?</p>
             <div class="is-size-5 publication-authors">
               <span class="author-block"><a>Herman Tcheneghon Motcheyo</a><sup>*</sup>,</span>
               <span class="author-block"><a>Adam Jeribi</a><sup>*</sup>,</span>
