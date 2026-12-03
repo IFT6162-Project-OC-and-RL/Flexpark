@@ -95,6 +95,12 @@
                     <span>Démo interactive</span>
                   </a>
                 </span>
+                <span class="link-block">
+                  <a href="#poster" class="external-link button is-normal is-rounded is-dark">
+                    <span class="icon"><i class="fas fa-image"></i></span>
+                    <span>Poster</span>
+                  </a>
+                </span>
                 <span class="link-block" id="pdf-link">
                   <a href="static/pdfs/proposition.pdf" target="_blank" class="external-link button is-normal is-rounded is-dark">
                     <span class="icon"><i class="fas fa-file-pdf"></i></span><span>Proposition (PDF)</span>
@@ -571,6 +577,20 @@
         if (e.source === document.getElementById("demo-frame").contentWindow && e.origin === location.origin && Number.isFinite(h) && h > 0) document.getElementById("demo-frame").style.height = (h + 8) + "px";
       });
     </script>
+  </div>
+</section>
+
+<!-- Poster -->
+<section class="section" id="poster">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3">Poster</h2>
+    <div class="content"><p>Notre poster pour la présentation du projet IFT 6162. Cliquez sur l'image pour ouvrir le PDF en pleine résolution.</p></div>
+    <a href="static/pdfs/FlexPark__What_Is_a_Driver_s_Flexibility_Worth__finale_code_update%20(3).pdf" target="_blank">
+      <img src="static/images/poster.jpg" alt="Poster FlexPark" loading="lazy" style="width:100%;height:auto;border-radius:8px;border:1px solid #e2e8f0">
+    </a>
+    <p class="has-text-centered is-size-7" style="margin-top:.5rem">
+      <a href="static/pdfs/FlexPark__What_Is_a_Driver_s_Flexibility_Worth__finale_code_update%20(3).pdf" target="_blank">Télécharger le poster (PDF)</a>
+    </p>
   </div>
 </section>
 
